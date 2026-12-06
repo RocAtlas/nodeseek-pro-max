@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.5.47
+// @version      1.5.84
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -118,7 +118,7 @@
                 return row;
             }));
             container.replaceChildren(list);
-            const limit = 96;
+            const limit = 54;
             if (list.offsetHeight <= limit) return;
             const listTop = list.getBoundingClientRect().top;
             const overflow = Array.from(list.children).slice(1).filter(
@@ -210,9 +210,6 @@
                 onload: response => {
                     let json = null;
                     try { json = JSON.parse(response.responseText); } catch { }
-                    console.info('[NSX rulings]', path, response.status,
-                        { cookieSent: details.cookie ? 'manual' : 'browser', setCookieSeen: /set-cookie/i.test(response.responseHeaders || ''),
-                          body: String(response.responseText || '').slice(0, 200) });
                     resolve({ status: response.status, json, headers: response.responseHeaders || '' });
                 }
             };
@@ -259,7 +256,7 @@
     }
 
     function runNodeseekPro(apis) {
-        const {GM_info, GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_registerMenuCommand, GM_unregisterMenuCommand, GM_openInTab, GM_xmlhttpRequest, unsafeWindow, nsxReloadPage} = apis;
+        const {GM_info, GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_registerMenuCommand, GM_unregisterMenuCommand, GM_addElement, GM_openInTab, GM_xmlhttpRequest, unsafeWindow, nsxReloadPage} = apis;
 
     'use strict';
 
@@ -402,10 +399,14 @@
 
             addStyle('nsx-mobile-tools-style', `
                 #nsx-icon-group>#nsx-mobile-tools-button{display:none;border:0;background:transparent;color:inherit;padding:0;cursor:pointer}
-                html.nsx-mobile #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;min-width:36px;min-height:32px}
+                html.nsx-mobile #nsx-icon-group{display:flex;align-items:center;gap:0;margin:0;padding:0}
+                html.nsx-mobile #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;box-sizing:border-box;width:38px;min-width:38px;flex:0 0 38px;height:40px;margin:0;border-inline-start:1px solid rgba(128,128,128,.18)}
+                html.nsx-mobile:is(.dark,.dark-layout) #nsx-icon-group>#nsx-mobile-tools-button{border-inline-start-color:rgba(255,255,255,.14)}
                 html.nsx-mobile #nsx-icon-group>:is(.filter-dropdown-on,.relation-dropdown-on,.history-dropdown-on){display:none!important}
                 @media(max-width:640px){
-                    #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;min-width:36px;min-height:32px}
+                    #nsx-icon-group{display:flex;align-items:center;gap:0;margin:0;padding:0}
+                    #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;box-sizing:border-box;width:38px;min-width:38px;flex:0 0 38px;height:40px;margin:0;border-inline-start:1px solid rgba(128,128,128,.18)}
+                    :is(.dark,.dark-layout) #nsx-icon-group>#nsx-mobile-tools-button{border-inline-start-color:rgba(255,255,255,.14)}
                     html #nsx-icon-group>:is(.filter-dropdown-on,.relation-dropdown-on,.history-dropdown-on){display:none!important}
                 }
                 #nsx-mobile-tools{position:fixed;inset-inline:8px;z-index:99999;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;background:#fff;border:1px solid #e4e4e4;border-radius:12px;box-shadow:0 12px 28px #0002}
@@ -536,11 +537,21 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         document.head?.appendChild(el);
     }
 
+    const injectedScripts = new Set();
     function addScript(id, val) {
-        if (document.getElementById(id)) return;
+        if (injectedScripts.has(id) || document.getElementById(id)) return;
+        injectedScripts.add(id);
+        const isUrl = /^(https?:)?\/\//.test(val);
+        if (typeof GM_addElement === "function") {
+            const parent = document.body || document.head || document.documentElement;
+            if (parent) {
+                GM_addElement(parent, "script", isUrl ? { id, src: val } : { id, textContent: val });
+                return;
+            }
+        }
         const el = document.createElement("script");
         el.id = id;
-        /^(https?:)?\/\//.test(val) ? (el.src = val) : (el.textContent = val);
+        isUrl ? (el.src = val) : (el.textContent = val);
         document.body?.appendChild(el);
     }
 
@@ -574,13 +585,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             // Migrate the old combined appearance settings before defaults are merged.
             if (!cfgCache.badge_appearance && cfgCache.card_appearance) {
                 const old = cfgCache.card_appearance;
-                cfgCache.badge_appearance = { style: old.style || "liquid", show_list: old.show_list ?? true, show_post: old.show_post ?? true };
+                cfgCache.badge_appearance = { style: old.style || "lavender-glass", show_list: old.show_list ?? true, show_post: old.show_post ?? true };
                 delete old.style; delete old.show_list; delete old.show_post;
             }
             if (cfgCache.badge_appearance) {
                 const badge = cfgCache.badge_appearance;
-                badge.list_style ??= badge.style || "liquid";
-                badge.post_style ??= badge.style || "liquid";
+                badge.list_style ??= badge.style || "lavender-glass";
+                badge.post_style ??= badge.style || "lavender-glass";
                 delete badge.style;
             }
             // One-time upgrade: persisted old defaults otherwise override the new defaults.
@@ -688,50 +699,193 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     };
 
     const nativeCommentPages = new WeakMap();
-    const readNativeComments = doc => {
+    let nativeCommentsWarned = false;
+    const readNativeComments = (doc, rawHtml = '') => {
         try {
-            const encoded = doc.querySelector('#temp-script')?.textContent.trim();
-            const config = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded), char => char.charCodeAt(0))));
+            let encoded = doc?.querySelector?.('#temp-script')?.textContent?.trim();
+            if (!encoded && rawHtml) {
+                encoded = rawHtml.match(/<script\b[^>]*\bid=["']temp-script["'][^>]*>([\s\S]*?)<\/script>/i)?.[1]?.trim() || '';
+            }
+            if (!encoded) {
+                if (!nativeCommentsWarned) {
+                    nativeCommentsWarned = true;
+                    console.warn('[NSX comment-menu] 页面缺少 #temp-script');
+                }
+                return [];
+            }
+            const normalized = encoded.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+            const config = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(normalized), char => char.charCodeAt(0))));
             return Array.isArray(config?.postData?.comments) ? config.postData.comments : [];
-        } catch { return []; }
+        } catch (err) {
+            if (!nativeCommentsWarned) {
+                nativeCommentsWarned = true;
+                console.warn('[NSX comment-menu] #temp-script 解析失败:', err?.message || err);
+            }
+            return [];
+        }
     };
 
+    let nativeMenuMountSeq = 0;
+    const ensureNativeCommentMenuBridge = () => {
+        addScript('nsx-comment-menu-bridge', `(() => {
+            if (window.__nsxCommentMenuBridge) return;
+            const states = new WeakMap();
+            const mounted = new Map();
+            const getState = comments => {
+                let state = states.get(comments);
+                if (!state) {
+                    state = {
+                        offset: document.querySelectorAll('.content-item:not(.nsx-tree-context, .nsx-tree-context *, .nsx-tree-context-op, .nsx-tree-context-op *)').length - comments.length,
+                        indices: new Map()
+                    };
+                    states.set(comments, state);
+                }
+                return state;
+            };
+            document.addEventListener('nsx-mount-comment-menu', () => {
+                const id = document.documentElement.getAttribute('data-nsx-menu-req');
+                const row = id ? document.querySelector('[data-nsx-menu-id="' + id + '"]') : null;
+                let payload;
+                try { payload = JSON.parse(row?.getAttribute('data-nsx-menu-payload') || ''); } catch { return; }
+                const { page, position, record } = payload || {};
+                const comments = window.__config__?.postData?.comments;
+                const template = document.querySelector('.comment-menu:not(.nsx-fallback-comment-menu)')?.__vue__;
+                if (!row || !record || !Array.isArray(comments) || typeof template?.$root?.constructor !== 'function' || !template.$options) {
+                    row?.setAttribute('data-nsx-menu-fail', !record ? 'no-record' : !Array.isArray(comments) ? 'no-comments' : 'no-vue-template');
+                    return;
+                }
+                const state = getState(comments);
+                const key = page + ':' + position;
+                const target = document.createElement('div');
+                target.className = 'comment-menu-mount';
+                let menu;
+                try {
+                    menu = new template.$root.constructor(template.$options);
+                    if (typeof menu.setIndex !== 'function' || typeof menu.$mount !== 'function') {
+                        menu.$destroy?.();
+                        return;
+                    }
+                    let index = state.indices.get(key);
+                    if (index === undefined) {
+                        index = comments.length + state.offset;
+                        comments.push(record);
+                        state.indices.set(key, index);
+                    }
+                    menu.setIndex(index);
+                    row.append(target);
+                    menu.$mount(target);
+                    if (!row.querySelector('.comment-menu:not(.nsx-fallback-comment-menu)')) {
+                        row.setAttribute('data-nsx-menu-fail', 'vue-mount-empty');
+                        menu.$destroy?.();
+                        target.remove();
+                        menu.$el?.remove();
+                        return;
+                    }
+                    mounted.set(id, menu);
+                    row.setAttribute('data-nsx-menu-mounted', '1');
+                } catch (err) {
+                    row.setAttribute('data-nsx-menu-fail', 'mount-error:' + (err?.message || 'unknown'));
+                    menu?.$destroy?.();
+                    target.remove();
+                    menu?.$el?.remove();
+                }
+            });
+            document.addEventListener('nsx-unmount-comment-menu', () => {
+                const id = document.documentElement.getAttribute('data-nsx-menu-unmount') || '';
+                const menu = mounted.get(id);
+                if (!menu) return;
+                mounted.delete(id);
+                try { menu.$destroy?.(); } catch {}
+                try { menu.$el?.remove(); } catch {}
+            });
+            window.__nsxCommentMenuBridge = true;
+            document.dispatchEvent(new Event('nsx-comment-menu-bridge-ready'));
+        })();`);
+    };
+
+    let nativeMenuWarned = false;
     function mountNativeCommentMenu(ctx, row, page, position, record) {
-        const comments = ctx.uw?.__config__?.postData?.comments;
-        const template = document.querySelector('.comment-menu')?.__vue__;
-        if (!record || !Array.isArray(comments) || typeof template?.$root?.constructor !== 'function' || !template.$options) return null;
-        let state = nativeCommentPages.get(comments);
-        if (!state) {
-            state = { offset: document.querySelectorAll('.content-item:not(.nsx-tree-context, .nsx-tree-context *)').length - comments.length, indices: new Map() };
-            nativeCommentPages.set(comments, state);
-        }
-        const key = `${page}:${position}`;
-        const target = document.createElement('div');
-        target.className = 'comment-menu-mount';
-        let menu;
-        try {
-            menu = new template.$root.constructor(template.$options);
-            if (typeof menu.setIndex !== 'function' || typeof menu.$mount !== 'function') {
-                menu.$destroy?.();
-                return null;
-            }
-            let index = state.indices.get(key);
-            if (index === undefined) {
-                // Keep indices stable when waterfall loading replaces a preview with the native row.
-                index = comments.length + state.offset;
-                comments.push(record);
-                state.indices.set(key, index);
-            }
-            menu.setIndex(index);
-            row.append(target);
-            menu.$mount(target);
-            return menu;
-        } catch {
-            menu?.$destroy?.();
-            target.remove();
-            menu?.$el?.remove();
+        const warnOnce = (reason, extra = '') => {
+            if (nativeMenuWarned) return;
+            nativeMenuWarned = true;
+            console.warn('[NSX comment-menu] 原生操作栏挂载回退:', reason, extra);
+        };
+        if (!row || !record) {
+            warnOnce(!row ? 'missing-row' : 'missing-record', `${page}:${position}`);
             return null;
         }
+        const tryDirectMount = () => {
+            const comments = ctx.uw?.__config__?.postData?.comments;
+            const template = (ctx.uw?.document || document).querySelector('.comment-menu:not(.nsx-fallback-comment-menu)')?.__vue__;
+            if (!Array.isArray(comments) || typeof template?.$root?.constructor !== 'function' || !template.$options) return null;
+            let state = nativeCommentPages.get(comments);
+            if (!state) {
+                state = { offset: document.querySelectorAll('.content-item:not(.nsx-tree-context, .nsx-tree-context *, .nsx-tree-context-op, .nsx-tree-context-op *)').length - comments.length, indices: new Map() };
+                nativeCommentPages.set(comments, state);
+            }
+            const key = `${page}:${position}`;
+            const target = document.createElement('div');
+            target.className = 'comment-menu-mount';
+            let menu;
+            try {
+                menu = new template.$root.constructor(template.$options);
+                if (typeof menu.setIndex !== 'function' || typeof menu.$mount !== 'function') {
+                    menu.$destroy?.();
+                    target.remove();
+                    return null;
+                }
+                let index = state.indices.get(key);
+                if (index === undefined) {
+                    // Keep indices stable when waterfall loading replaces a preview with the native row.
+                    index = comments.length + state.offset;
+                    comments.push(record);
+                    state.indices.set(key, index);
+                }
+                menu.setIndex(index);
+                row.append(target);
+                menu.$mount(target);
+                if (row.querySelector('.comment-menu:not(.nsx-fallback-comment-menu)')) return menu;
+                menu.$destroy?.();
+                target.remove();
+                menu.$el?.remove();
+            } catch {
+                menu?.$destroy?.();
+                target.remove();
+                menu?.$el?.remove();
+            }
+            return null;
+        };
+        if (typeof GM_addElement !== 'function') {
+            const directMenu = tryDirectMount();
+            if (directMenu) return directMenu;
+        }
+        ensureNativeCommentMenuBridge();
+        const id = row.getAttribute('data-nsx-menu-id') || String(++nativeMenuMountSeq);
+        row.setAttribute('data-nsx-menu-id', id);
+        row.setAttribute('data-nsx-menu-payload', JSON.stringify({ page, position, record }));
+        row.removeAttribute('data-nsx-menu-mounted');
+        row.removeAttribute('data-nsx-menu-fail');
+        document.documentElement.setAttribute('data-nsx-menu-req', id);
+        document.dispatchEvent(new Event('nsx-mount-comment-menu'));
+        document.documentElement.removeAttribute('data-nsx-menu-req');
+        row.removeAttribute('data-nsx-menu-payload');
+        if (row.getAttribute('data-nsx-menu-mounted') === '1') {
+            return {
+                $destroy() {
+                    document.documentElement.setAttribute('data-nsx-menu-unmount', id);
+                    document.dispatchEvent(new Event('nsx-unmount-comment-menu'));
+                    document.documentElement.removeAttribute('data-nsx-menu-unmount');
+                }
+            };
+        }
+        const failReason = row.getAttribute('data-nsx-menu-fail') || 'bridge-blocked-or-inactive';
+        row.removeAttribute('data-nsx-menu-fail');
+        if (typeof GM_addElement === 'function') {
+            const directMenu = tryDirectMount();
+            if (directMenu) return directMenu;
+        }
+        warnOnce(failReason, `${page}:${position}`);
+        return null;
     }
 
     function getListPostId(row, baseUrl) {
@@ -1985,7 +2139,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             ["inline_user_info", "用户资料与双维度评分", "参考分 安全分 信誉 评分模型"],
             ["badge_appearance", "名片样式与显示位置"], ["card_appearance", "名片卡外观与弹出方式", "悬浮弹出 点击弹出"]
         ]],
-        ["好友、私信与黑名单", [
+        ["好友/私信/黑名单", [
             ["relation", "好友、屏蔽按钮与黑名单", "添加好友 关注 好友高亮"],
             ["private_message", "楼层私信入口"]
         ]],
@@ -2370,6 +2524,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             margin:4px 0 10px;color:var(--nsx-ink);line-height:1.55;
         }
         .nsx-release-changelog{overflow-wrap:anywhere}
+        .nsx-release-changelog img{max-width:100%;height:auto;border-radius:6px;display:block;margin:6px 0;cursor:zoom-in}
+        .nsx-changelog-lightbox::backdrop{background:rgba(15,20,30,.72);backdrop-filter:blur(4px)}
         .nsx-release-changelog :is(p,ul,ol,pre,blockquote,table){margin:0 0 .75em}
         .nsx-release-changelog :is(ul,ol){padding-inline-start:1.65em}
         .nsx-release-changelog ul>li{list-style:disc outside}
@@ -2444,8 +2600,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             .nsx-desktop-config #nsx-config-menu{padding:7px}
         }
         html.nsx-mobile #nsk-head #nsx-desktop-settings:where(:not(.nsx-settings-in-nav)){
-            display:block;box-sizing:border-box;inline-size:40px;block-size:40px;
-            flex:0 0 40px;align-self:center;padding:10px;margin:0;
+            display:block;box-sizing:border-box;inline-size:38px;block-size:40px;
+            flex:0 0 38px;align-self:center;padding:9px;margin:0;
             animation:none;color:var(--nsx-settings-lit);
         }
         html.nsx-mobile #nsx-desktop-settings.nsx-settings-in-nav{
@@ -2665,7 +2821,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             const bindBackupTools = (root) => {
                 for (const [action, callback] of [
                     ['retry-sign', reSign],
-                    ['feedback', () => GM_openInTab('https://greasyfork.org/zh-TW/scripts/605053-nodeseek-pro-max/feedback', { active: true, insert: true, setParent: true })]
+                    ['feedback', () => GM_openInTab('https://greasyfork.org/zh-TW/scripts/605053-nodeseek-pro-max/feedback', { active: true, insert: true, setParent: true })],
+                    ['ns-feedback', () => GM_openInTab('https://www.nodeseek.com/post-1110599-1', { active: true, insert: true, setParent: true })]
                 ]) {
                     const button = root?.querySelector?.(`[data-nsx-action="${action}"]`);
                     if (button && !button.dataset.nsxBound) {
@@ -2933,7 +3090,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                 const backupCard = el("div", "layui-card layui-form nsx-config-card", backupWrap);
                 const backupHdr = el("div", "layui-card-header", backupCard); backupHdr.textContent = "配置备份与常用操作";
                 const backupBody = el("div", "layui-card-body", backupCard);
-                backupBody.innerHTML = `<div class="nsx-config-tools"><button type="button" class="layui-btn layui-btn-primary" data-nsx-action="feedback">反馈与建议</button><button type="button" class="layui-btn layui-btn-normal" data-nsx-action="export-config">导出配置</button><button type="button" class="layui-btn layui-btn-primary" data-nsx-action="import-config">还原配置</button></div><div class="nsx-config-tools-tip">会备份设置面板中的开关、颜色、数值等配置，以及关键词、历史记录、快捷回复、好友和黑名单等本地数据。</div>`;
+                backupBody.innerHTML = `<div class="nsx-config-tools"><button type="button" class="layui-btn layui-btn-normal" data-nsx-action="export-config">导出配置</button><button type="button" class="layui-btn layui-btn-primary" data-nsx-action="import-config">还原配置</button></div><div class="nsx-config-tools-tip">会备份设置面板中的开关、颜色、数值等配置，以及关键词、历史记录、快捷回复、好友和黑名单等本地数据。</div>`;
+                const feedbackCard = el("div", "layui-card layui-form nsx-config-card", backupWrap);
+                const feedbackHdr = el("div", "layui-card-header", feedbackCard); feedbackHdr.textContent = "反馈与建议";
+                const feedbackBody = el("div", "layui-card-body", feedbackCard);
+                feedbackBody.innerHTML = `<div class="nsx-config-tools"><button type="button" class="layui-btn layui-btn-primary" data-nsx-action="ns-feedback">NS论坛内反馈</button><button type="button" class="layui-btn layui-btn-primary" data-nsx-action="feedback">Greasy Fork 反馈</button></div><div class="nsx-config-tools-tip">遇到问题或有功能建议，欢迎前往 NodeSeek 原帖或 Greasy Fork 反馈。</div>`;
                 const versionWrap = addGroup("版本与更新", groups.size + 1);
                 const versionCard = el("div", "layui-card nsx-config-card", versionWrap);
                 const versionHeader = el("div", "layui-card-header", versionCard);
@@ -4758,8 +4919,34 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     const releasePage = 'https://greasyfork.org/zh-TW/scripts/605053-nodeseek-pro-max';
     const releaseVersionKey = 'nsx_release_notes_version';
     const releaseHistoryKey = 'nsx_release_notes_history';
-    const changelogTags = new Set('a b blockquote br code del div em h1 h2 h3 h4 h5 h6 hr i li ol p pre s span strong table tbody td th thead tr u ul'.split(' '));
+    const changelogTags = new Set('a b blockquote br code del div em h1 h2 h3 h4 h5 h6 hr i img li ol p pre s span strong table tbody td th thead tr u ul'.split(' '));
     const ignoredChangelogTags = new Set(['script', 'style', 'iframe', 'template', 'object']);
+
+    function previewChangelogImage(src, alt) {
+        const lightbox = document.createElement('dialog');
+        lightbox.className = 'nsx-changelog-lightbox';
+        lightbox.style.cssText = 'margin:auto;padding:0;border:0;background:transparent;max-width:94vw;max-height:94dvh;overflow:visible';
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'position:relative;display:flex;align-items:center;justify-content:center';
+        const preview = document.createElement('img');
+        preview.src = src;
+        preview.alt = alt || '';
+        preview.referrerPolicy = 'no-referrer';
+        preview.style.cssText = 'display:block;max-width:92vw;max-height:90dvh;width:auto;height:auto;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.45);cursor:zoom-out;background:#fff';
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.textContent = '×';
+        closeBtn.setAttribute('aria-label', '关闭');
+        closeBtn.style.cssText = 'position:absolute;top:-12px;right:-12px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(20,24,33,.82);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.3)';
+        wrap.append(preview, closeBtn);
+        lightbox.append(wrap);
+        const close = () => lightbox.close();
+        preview.onclick = closeBtn.onclick = close;
+        lightbox.addEventListener('click', e => { if (e.target === lightbox) close(); });
+        lightbox.addEventListener('close', () => lightbox.remove(), { once: true });
+        document.body.append(lightbox);
+        lightbox.showModal();
+    }
 
     function renderChangelog(container, release) {
         container.replaceChildren();
@@ -4776,6 +4963,27 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                             continue;
                         }
                         const element = document.createElement(node.localName);
+                        if (node.localName === 'img') {
+                            const rawSrc = node.getAttribute('src') || node.getAttribute('data-src');
+                            if (!rawSrc) continue;
+                            try {
+                                const url = new URL(rawSrc, releasePage);
+                                if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
+                                element.src = url.href;
+                                element.loading = 'lazy';
+                                element.referrerPolicy = 'no-referrer';
+                                if (node.hasAttribute('alt')) element.alt = node.getAttribute('alt');
+                                if (node.hasAttribute('title')) element.title = node.getAttribute('title');
+                                else element.title = '点击放大查看';
+                                element.addEventListener('click', e => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    previewChangelogImage(element.src, element.alt);
+                                });
+                            } catch { continue; }
+                            target.append(element);
+                            continue;
+                        }
                         if (node.localName === 'a' && node.hasAttribute('href')) {
                             try {
                                 const url = new URL(node.getAttribute('href'), releasePage);
@@ -4793,7 +5001,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             };
             copyChildren(template.content, container);
         }
-        container.hidden = !container.textContent.trim();
+        container.hidden = !container.textContent.trim() && !container.querySelector('img');
     }
 
     function renderInstalledReleaseChanges(rows) {
@@ -5740,7 +5948,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             id: "inlineUserInfo",
             deps: ["ui"],
             order: 390,
-            cfg: { card_appearance: { trigger: "hover", frost: 30 }, badge_appearance: { list_style: "liquid", post_style: "liquid", show_list: true, show_post: true }, inline_user_info: { enabled: true, show_op: true, show_cmt: true, show_list: true, simple_lv_style: false, simple_lv_color: "rgba(0, 206, 209, 1)" } },
+            cfg: { card_appearance: { trigger: "hover", frost: 30 }, badge_appearance: { list_style: "lavender-glass", post_style: "lavender-glass", show_list: true, show_post: true }, inline_user_info: { enabled: true, show_op: true, show_cmt: true, show_list: true, simple_lv_style: false, simple_lv_color: "rgba(0, 206, 209, 1)" } },
             meta: {
                 card_appearance: {
                     label: "名片卡外观", group: "🎨 视觉美化",
@@ -6222,6 +6430,7 @@ function calculateSafety(input,now=Date.now()){
                                 posts:userData.nPost,comments:userData.nComment,stars:userData.stardust,fans:userData.fans,legs:userData.coin});
                             const dayCount = safety.fields.days.value;
                             const joinDays = dayCount ?? '未知';
+                            const joinDurationHtml = typeof dayCount === 'number' ? (dayCount >= 365 ? `<b>${Math.floor(dayCount / 365)}</b>年` : `<b>${dayCount}</b>天`) : '未知';
                             const dateValid = safetyJoinedDays(userData.created_at,Date.now()).status==='known';
                             const joinedTimestamp = dateValid ? (typeof userData.created_at==='number' ? (Math.abs(userData.created_at)<1e11?userData.created_at*1000:userData.created_at) : Date.parse(userData.created_at)) : null;
                             const joinedISO = dateValid ? new Date(joinedTimestamp).toISOString() : '';
@@ -6232,9 +6441,9 @@ function calculateSafety(input,now=Date.now()){
                             const referenceColor = referenceGradient(safety.S ?? undefined);
                             const stabilityColor = referenceGradient(safety.C ?? undefined);
                             const anomalyColor = referenceGradient(safety.R===null ? undefined : 100-safety.R);
-                            const selectedStyle = ctx.store.get(isListAuthor ? 'badge_appearance.list_style' : 'badge_appearance.post_style','liquid');
+                            const selectedStyle = ctx.store.get(isListAuthor ? 'badge_appearance.list_style' : 'badge_appearance.post_style','lavender-glass');
                             const badgeStyle = compactPreview ? 'text' :
-                                (Object.prototype.hasOwnProperty.call(badgeStyles, selectedStyle) ? selectedStyle : 'liquid');
+                                (Object.prototype.hasOwnProperty.call(badgeStyles, selectedStyle) ? selectedStyle : 'lavender-glass');
                             const displayField = f => {return f.status==='known'?escapeInfo(f.value):f.status==='invalid'?'数据异常':'未知';};
                             const infoSpanDiv = document.createElement('span');
                             infoSpanDiv.className = 'nsx-user-info-display' + (isListAuthor ? ' nsx-list-user-info' : ' nsx-detail-user-info');
@@ -6281,7 +6490,7 @@ function calculateSafety(input,now=Date.now()){
                                 const frostLevel = Number.isFinite(savedFrost) ? Math.max(0, Math.min(100, savedFrost)) : 30;
                                 const frost = { blur: frostLevel * .4, light: .30 + frostLevel * .0048, dark: .30 + frostLevel * .0048 };
                                 const glassSurface = currentIsDark ? `rgba(28,32,39,${frost.dark})` : `rgba(248,250,253,${frost.light})`;
-                                const cardVariables = `--nsx-glass:${glassSurface};--nsx-blur:${frost.blur}px;--nsx-ink:${currentIsDark ? '#e8edf4' : '#253144'};--nsx-muted:${currentIsDark ? '#aab4c3' : '#6e7887'};--nsx-accent:${currentIsDark ? '#86b7f0' : '#4679aa'};--nsx-surface:${currentIsDark ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.56)'};--nsx-fallback:${currentIsDark ? '#252b34' : '#f3f6fa'};`;
+                                const cardVariables = `--nsx-glass:${glassSurface};--nsx-blur:${frost.blur}px;--nsx-ink:${currentIsDark ? '#e8edf4' : '#253144'};--nsx-muted:${currentIsDark ? '#aab4c3' : '#6e7887'};--nsx-accent:${currentIsDark ? '#86b7f0' : '#4679aa'};--nsx-surface:${currentIsDark ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.56)'};--nsx-divider:${tipDiv};--nsx-fallback:${currentIsDark ? '#252b34' : '#f3f6fa'};`;
 
 
                                 const cardStyle = 'liquid';
@@ -6294,16 +6503,22 @@ function calculateSafety(input,now=Date.now()){
                                 const scoreSummary = band?.summary ?? '资料不足，暂无法形成完整评分';
                                 const bands = [...SAFETY_RULES.grades].reverse();
                                 const ticks = [...bands.map(item => item.min), 100];
+                                const displayTicks = ticks.filter(t => t !== 90);
                                 const widths = bands.map((item, i) => ticks[i + 1] - item.min);
                                 const stops = bands.map((item, i) => `${item.colors[0]} ${item.min}%, ${item.colors[1]} ${ticks[i + 1]}%`);
                                 const dataLabel = safety.S===null ? '数据不足' : safety.provisional ? '暂定评分' : '资料完整';
                                 const scoreScale = `<div class="nsx-score-scale" role="img" aria-label="双维度参考刻度：${ticks.join('、')}；当前${safety.S===null?'数据不足':safety.S+'分'}">
                                     <div class="nsx-score-track" style="background:linear-gradient(90deg,${stops.join(',')})">${safety.S===null?'':`<i class="nsx-score-marker" style="left:clamp(5px,${Math.max(0,Math.min(100,safety.S))}%,calc(100% - 5px))"></i>`}</div>
-                                    <div class="nsx-score-ticks">${ticks.map(tick => `<span style="left:${tick}%">${tick}</span>`).join('')}</div>
+                                    <div class="nsx-score-ticks">${displayTicks.map(tick => `<span style="left:${tick}%">${tick}</span>`).join('')}</div>
                                     <div class="nsx-score-bands" style="grid-template-columns:${widths.map(width => width + 'fr').join(' ')}">${bands.map(item => `<span>${item.label}</span>`).join('')}</div>
                                 </div>`;
                                 const p = safety.parts;
                                 const accountScoreRows = p ? [['基础分',SAFETY_RULES.base],['注册时间 A',p.A],['等级 L',p.L],['星辰 ST',p.ST],['历史参与 H',p.H],['长期参与 T',p.T]].map(([label,n])=>`<div class="nsx-safety-row"><span class="nsx-safety-component-label">${label}</span><b>+${Number.isInteger(n)?n:n.toFixed(2)}</b></div>`).join('') : '<p>必需字段不全，暂不计算。</p>';
+                                const scoreGuide = `<ul class="nsx-score-guide" hidden>
+                                            <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4 8 9 8 9s8-5 8-9V6Z"/><path d="m8 12 3 3 5-6"/></svg><span><b>双维度参考 S</b>：分数越高，综合风险越低</span></li>
+                                            <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 10-4m2 4 2 2 4-5"/></svg><span><b>账号稳定度 C</b>：分数越高，越稳定</span></li>
+                                            <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 10 18H2Z"/><path d="M12 9v5m0 3v1"/></svg><span><b>行为异常度 R</b>：分数越低，行为异常越少</span></li>
+                                        </ul>`;
                                 const extraDetails = `
                                     <section class="nsx-card-section nsx-safety-section">
                                         <div class="nsx-safety-row nsx-score-heading"><b>◉ 双维度参考 S</b><span class="nsx-score-status" style="background:${referenceColor};color:#fff" title="${dataLabel}">${displayGrade}</span></div>
@@ -6312,16 +6527,10 @@ function calculateSafety(input,now=Date.now()){
                                             <div class="nsx-score-verdict">${band ? `<b class="nsx-score-grade" style="background:${referenceColor}">${band.label}</b>` : ''}<p>${scoreSummary}</p></div>
                                         </div>
                                         ${scoreScale}
-                                        <ul class="nsx-score-guide">
-                                            <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4 8 9 8 9s8-5 8-9V6Z"/><path d="m8 12 3 3 5-6"/></svg><span><b>双维度参考 S</b>：分数越高，综合风险越低</span></li>
-                                            <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 10-4m2 4 2 2 4-5"/></svg><span><b>账号稳定度 C</b>：分数越高，越稳定</span></li>
-                                            <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 10 18H2Z"/><path d="M12 9v5m0 3v1"/></svg><span><b>行为异常度 R</b>：分数越低，行为异常越少</span></li>
-                                        </ul>
-                                        <div class="nsx-safety-metrics"><div><span>账号稳定度 C ↑</span><b class="nsx-safety-gradient" style="--nsx-score-fill:${stabilityColor}">${fmt(safety.C)}</b></div><div><span>行为异常度 R ↓</span><b class="nsx-safety-gradient" style="--nsx-score-fill:${anomalyColor}">${fmt(safety.R)}</b></div></div>
-
-
+                                        <div class="nsx-safety-metrics"><div title="账号稳定度 C：分数越高，越稳定"><span>账号稳定度 C ↑</span><b class="nsx-safety-gradient" style="--nsx-score-fill:${stabilityColor}">${fmt(safety.C)}</b></div><div title="行为异常度 R：分数越低，行为异常越少"><span>行为异常度 R ↓</span><b class="nsx-safety-gradient" style="--nsx-score-fill:${anomalyColor}">${fmt(safety.R)}</b></div></div>
                                         ${visibleWarnings.length?`<ul class="nsx-safety-warnings">${visibleWarnings.map(w=>`<li>${escapeInfo(w)}</li>`).join('')}</ul>`:''}
-
+                                        ${scoreGuide}
+                                        <button type="button" class="nsx-score-guide-toggle" aria-expanded="false" aria-label="展开指标说明"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                                     </section>
                                     <details class="nsx-card-section nsx-safety-details"><summary><span class="nsx-safety-summary-heading"><span>查看评分明细</span><small>· 双维度评分模型 ${safety.version}</small></span></summary>
                                         <div class="nsx-safety-daily">
@@ -6340,31 +6549,34 @@ function calculateSafety(input,now=Date.now()){
 
                                 const hoverContent = `
                                     <div class="nsx-profile-card nsx-card-${cardStyle}" style="${cardVariables}">
-                                    <section class="nsx-card-section nsx-card-identity"><div class="nsx-card-identity-row"><span>用户ID：${escapeInfo(userId)}</span><span class="nsx-card-countdown"></span></div><div class="nsx-card-detail-note">个性签名：<span class="nsx-card-bio">${escapeInfo(bioText)}</span></div></section>
-                                        <div class="nsx-card-header" style="font-weight:bold;margin-bottom:8px;border-bottom:1px solid ${tipDiv};padding-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
-                                            <span style="font-size:14px;">${escapeInfo(username)}</span>
-                                            <span style="background:${lvGradient};-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:15px;font-weight:900;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.1));">Lv ${rankText}</span>
-                                        </div>
-                                        <div class="nsx-card-summary" style="display:grid;grid-template-columns:1fr auto 1fr;gap:4px 12px;align-items:center;font-size:12px;">
-                                            <div style="text-align:left;white-space:nowrap;">注册 <span class="layui-badge layui-bg-blue" style="height:18px;line-height:18px;">${joinDays}</span> 天</div>
-                                            <div style="color:${tipDiv};font-size:11px;user-select:none;">|</div>
-                                            <div style="text-align:left;white-space:nowrap;"><time class="nsx-profile-joined layui-badge layui-bg-blue" style="height:18px;line-height:18px;" datetime="${escapeInfo(joinedISO)}" aria-label="加入日期：${escapeInfo(joinedTime)}，北京时间（UTC+8）">${escapeInfo(joinedTime)}</time> 加入</div>
-
-                                            <div style="text-align:left;">主题 <a href="/space/${userId}#/discussions" target="_blank" style="font-weight:bold;color:#4fc3f7;text-decoration:underline;">${displayField(safety.fields.posts)}</a></div>
-                                            <div style="color:${tipDiv};font-size:11px;user-select:none;">|</div>
-                                            <div style="text-align:left;">评论 <a href="/space/${userId}#/comments" target="_blank" style="font-weight:bold;color:#4fc3f7;text-decoration:underline;">${displayField(safety.fields.comments)}</a></div>
-
-                                            <div style="text-align:left;">累计鸡腿 <b style="color:#ffb300;">${displayField(safety.fields.legs)}</b></div>
-                                            <div style="color:${tipDiv};font-size:11px;user-select:none;">|</div>
-                                            <div style="text-align:left;">星尘 <b style="color:#e040fb;">${displayField(safety.fields.stars)}</b></div>
-
+                                        <section class="nsx-card-section nsx-card-identity">
+                                            <div class="nsx-card-header">
+                                                <span class="nsx-card-lv-badge"><span class="nsx-card-lv" style="background:${lvGradient};-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Lv ${rankText}</span><i class="nsx-card-lv-sep" aria-hidden="true" style="background:${lvColor}"></i><span class="nsx-card-username" title="${escapeInfo(username)}">${escapeInfo(username)}</span></span>
+                                                <span class="nsx-card-uid">ID ${escapeInfo(userId)}</span>
+                                            </div>
+                                            <div class="nsx-card-detail-note" title="${escapeInfo(bioText)}">个性签名：<span class="nsx-card-bio">${escapeInfo(bioText)}</span></div>
+                                        </section>
+                                        <div class="nsx-card-section nsx-card-summary">
+                                            <div class="nsx-summary-tenure">
+                                                <span class="nsx-card-joined-meta" role="button" tabindex="0" aria-expanded="false" title="点击切换注册详情">
+                                                    <span class="nsx-joined-compact"><time class="nsx-profile-joined" datetime="${escapeInfo(joinedISO)}" aria-label="加入日期：${escapeInfo(joinedTime)}，北京时间（UTC+8）">${escapeInfo(joinedTime)}</time> 加入 <span class="nsx-card-sep">·</span> ${joinDurationHtml}</span>
+                                                    <span class="nsx-joined-expanded" hidden><b class="nsx-joined-full-title">注册于 ${escapeInfo(joinedTime)}</b><span class="nsx-joined-full-sub">已加入 ${joinDays} 天</span></span>
+                                                </span>
+                                                <span class="nsx-card-countdown"></span>
+                                            </div>
+                                            <div class="nsx-summary-grid">
+                                                <a class="nsx-summary-item" href="/space/${userId}#/discussions" target="_blank" title="查看主题"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span class="nsx-summary-label">主题</span><b class="nsx-summary-val">${displayField(safety.fields.posts)}</b></a>
+                                                <a class="nsx-summary-item" href="/space/${userId}#/comments" target="_blank" title="查看评论"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg><span class="nsx-summary-label">评论</span><b class="nsx-summary-val">${displayField(safety.fields.comments)}</b></a>
+                                                <div class="nsx-summary-item" title="累计鸡腿"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3.5a5 5 0 0 1 5 5c0 2.8-2.3 5-5.2 5.4l-5.7 5.7a2.1 2.1 0 1 1-3-3l5.7-5.7C12.7 8 14.9 3.5 15.5 3.5Z"/><path d="M5 19l-1.5 1.5"/></svg><span class="nsx-summary-label">累计鸡腿</span><b class="nsx-summary-val">${displayField(safety.fields.legs)}</b></div>
+                                                <div class="nsx-summary-item" title="星尘"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.2 6.2L20.5 12l-6.3 2.2L12 20.5l-2.2-6.3L3.5 12l6.3-2.8Z"/></svg><span class="nsx-summary-label">星尘</span><b class="nsx-summary-val">${displayField(safety.fields.stars)}</b></div>
+                                            </div>
                                         </div>
                                         <section class="nsx-card-section nsx-card-rulings" aria-label="历史管理记录">
-                                            <b title="数据来源：NS Seek 第三方收录">历史管理记录</b>
+                                            <b class="nsx-card-rulings-title" title="数据来源：NS Seek 第三方收录">历史管理记录</b>
                                             <div class="nsx-card-rulings-status" aria-live="polite"><button type="button">查询记录</button></div>
                                         </section>
                                         ${extraDetails}
-                                        <div class="nsx-achievement-notice" style="text-align:left;margin-top:8px;padding-top:8px;border-top:1px solid ${tipBorder};font-size:12px;line-height:1.5;font-weight:600;font-style:normal;color:${tipNoticeColor};">启发式参考，非真实安全概率；不代表交易担保或欺诈认定。</div>
+                                        <div class="nsx-achievement-notice">*启发式参考，非真实安全概率；不代表交易担保或欺诈认定。</div>
                                     </div>
                                 `;
 
@@ -6394,6 +6606,48 @@ function calculateSafety(input,now=Date.now()){
                                             const scrollCard = tip.popup.querySelector('.nsx-profile-card');
                                             if(scrollCard){
                                                 bindRulingLookup(scrollCard.querySelector(".nsx-card-rulings-status"), username, GM_xmlhttpRequest);
+                                                const bioNote = scrollCard.querySelector('.nsx-card-detail-note');
+                                                if (bioNote) {
+                                                    requestAnimationFrame(() => {
+                                                        if (bioNote.scrollWidth > bioNote.clientWidth + 1) {
+                                                            bioNote.classList.add('is-expandable');
+                                                            bioNote.addEventListener('click', () => {
+                                                                bioNote.classList.toggle('is-expanded');
+                                                                if (activeProfileTip === tip) requestAnimationFrame(positionProfileTip);
+                                                            });
+                                                        }
+                                                    });
+                                                }
+                                                const joinedMeta = scrollCard.querySelector('.nsx-card-joined-meta');
+                                                if (joinedMeta) {
+                                                    const compactEl = joinedMeta.querySelector('.nsx-joined-compact');
+                                                    const expandedEl = joinedMeta.querySelector('.nsx-joined-expanded');
+                                                    const toggleJoinedMeta = () => {
+                                                        const expanded = joinedMeta.getAttribute('aria-expanded') === 'true';
+                                                        joinedMeta.setAttribute('aria-expanded', String(!expanded));
+                                                        if (compactEl) compactEl.hidden = !expanded;
+                                                        if (expandedEl) expandedEl.hidden = expanded;
+                                                        if (activeProfileTip === tip) requestAnimationFrame(positionProfileTip);
+                                                    };
+                                                    joinedMeta.addEventListener('click', toggleJoinedMeta);
+                                                    joinedMeta.addEventListener('keydown', event => {
+                                                        if (event.key === 'Enter' || event.key === ' ') {
+                                                            event.preventDefault();
+                                                            toggleJoinedMeta();
+                                                        }
+                                                    });
+                                                }
+                                                const guideToggle = scrollCard.querySelector('.nsx-score-guide-toggle');
+                                                const guideList = scrollCard.querySelector('.nsx-score-guide');
+                                                if (guideToggle && guideList) {
+                                                    guideToggle.addEventListener('click', () => {
+                                                        const expanded = guideToggle.getAttribute('aria-expanded') === 'true';
+                                                        guideList.hidden = expanded;
+                                                        guideToggle.setAttribute('aria-expanded', String(!expanded));
+                                                        guideToggle.setAttribute('aria-label', expanded ? '展开指标说明' : '收起指标说明');
+                                                        if (activeProfileTip === tip) requestAnimationFrame(positionProfileTip);
+                                                    });
+                                                }
                                                 const countdown = scrollCard.querySelector('.nsx-card-countdown');
                                                 const expiresAt = displayedAt.get(el) + PROFILE_TTL;
                                                 const updateCountdown = () => {
@@ -6759,85 +7013,119 @@ function calculateSafety(input,now=Date.now()){
                     .layui-layer.nsx-profile-tip{animation:none!important;transition:none!important;border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:0 16px 44px rgba(18,28,45,.17),0 4px 12px rgba(18,28,45,.08)!important;overflow:hidden!important}
                     .layui-layer.nsx-profile-tip .layui-layer-content{border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important;overflow:hidden!important}
                     .layui-layer.nsx-profile-tip .layui-layer-TipsG{display:none!important}
-                    .nsx-profile-card{padding:10px;width:280px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;color:var(--nsx-ink);background:linear-gradient(135deg,rgba(255,255,255,.30),rgba(255,255,255,.03) 48%,rgba(255,255,255,.13)),var(--nsx-glass);border:0!important;border-radius:10px;box-shadow:none;backdrop-filter:blur(var(--nsx-blur)) saturate(165%);-webkit-backdrop-filter:blur(var(--nsx-blur)) saturate(165%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;scrollbar-width:thin;font-variant-numeric:tabular-nums}
-                    .nsx-profile-card>.nsx-card-header{border:0!important;padding:0 2px 2px!important;margin-bottom:10px!important}
-                    .nsx-card-summary,.nsx-card-id,.nsx-card-section{padding:10px;background:var(--nsx-surface)!important;border:0!important;border-radius:10px;color:var(--nsx-ink)!important;font-size:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 12px rgba(20,40,65,.045)}
-                    .nsx-profile-card>.nsx-card-identity{margin:0 0 9px;padding:7px 9px!important;font-size:11px;line-height:1.5;overflow-wrap:anywhere;background:linear-gradient(120deg,rgba(255,144,112,.64),rgba(255,85,46,.50) 55%,rgba(255,114,80,.30))!important;color:#58200f!important;backdrop-filter:blur(var(--nsx-blur)) saturate(145%);-webkit-backdrop-filter:blur(var(--nsx-blur)) saturate(145%)}
-                    .nsx-card-identity-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:8px}
-                    .nsx-card-countdown{margin-inline-start:auto;white-space:nowrap;font-size:10px;font-variant-numeric:tabular-nums}
-                    .nsx-profile-card>.nsx-card-identity .nsx-card-detail-note{margin-top:3px;font-size:10px;color:inherit}
-                    .dark-layout .nsx-profile-card>.nsx-card-identity,html.dark .nsx-profile-card>.nsx-card-identity{background:linear-gradient(120deg,rgba(255,144,112,.78),rgba(255,85,46,.68) 55%,rgba(255,114,80,.50))!important;color:#321208!important}
+                    .nsx-profile-card{padding:11px;width:276px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;color:var(--nsx-ink);background:linear-gradient(135deg,rgba(255,255,255,.30),rgba(255,255,255,.03) 48%,rgba(255,255,255,.13)),var(--nsx-glass);border:0!important;border-radius:10px;box-shadow:none;backdrop-filter:blur(var(--nsx-blur)) saturate(165%);-webkit-backdrop-filter:blur(var(--nsx-blur)) saturate(165%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;scrollbar-width:thin;font-variant-numeric:tabular-nums}
+                    .nsx-card-summary,.nsx-card-id,.nsx-card-section{padding:10px 11px!important;background:var(--nsx-surface)!important;border:0!important;border-radius:10px;color:var(--nsx-ink)!important;font-size:11px;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 10px rgba(20,40,65,.045)}
+                    :is(.dark,.dark-layout) .nsx-card-summary,:is(.dark,.dark-layout) .nsx-card-section{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 3px 10px rgba(0,0,0,.18)}
+                    .nsx-profile-card>.nsx-card-identity{margin:0 0 10px;padding:9px 11px!important;font-size:10.5px;line-height:1.4;overflow-wrap:anywhere;background:linear-gradient(135deg,rgba(255,140,104,.24),rgba(255,96,62,.11) 60%,rgba(255,255,255,.38))!important;color:var(--nsx-ink)!important;backdrop-filter:blur(var(--nsx-blur)) saturate(145%);-webkit-backdrop-filter:blur(var(--nsx-blur)) saturate(145%)}
+                    .dark-layout .nsx-profile-card>.nsx-card-identity,html.dark .nsx-profile-card>.nsx-card-identity{background:linear-gradient(135deg,rgba(255,120,84,.24),rgba(255,85,46,.12) 60%,rgba(255,255,255,.06))!important;color:var(--nsx-ink)!important}
+                    .nsx-card-header{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+                    .nsx-card-lv-badge{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%}
+                    .nsx-card-lv{font-size:12.5px;font-weight:900;line-height:1.25;flex-shrink:0}
+                    .nsx-card-lv-sep{width:1px;height:11px;flex-shrink:0;opacity:.38;border-radius:1px}
+                    .nsx-card-username{font-size:11.5px;font-weight:600;line-height:1.25;color:var(--nsx-ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+                    :is(.dark,.dark-layout) .nsx-card-lv{filter:brightness(1.35) saturate(1.1)}
+                    .nsx-card-uid{margin-inline-start:auto;flex-shrink:0;font-size:9.5px;font-weight:600;color:var(--nsx-muted);padding:1px 6px;border-radius:999px;background:rgba(127,127,127,.10)}
+                    :is(.dark,.dark-layout) .nsx-card-uid{background:rgba(255,255,255,.10);color:rgba(232,237,244,.78)}
+                    .nsx-profile-card>.nsx-card-identity .nsx-card-detail-note{margin-top:4px;font-size:10px;color:var(--nsx-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+                    .nsx-profile-card>.nsx-card-identity .nsx-card-detail-note.is-expandable{cursor:pointer}
+                    .nsx-profile-card>.nsx-card-identity .nsx-card-detail-note.is-expandable:hover{color:var(--nsx-ink)}
+                    .nsx-profile-card>.nsx-card-identity .nsx-card-detail-note.is-expanded{white-space:normal;overflow:visible}
+                    .nsx-profile-card>.nsx-card-identity .nsx-card-bio{white-space:inherit;overflow-wrap:anywhere;color:var(--nsx-ink);opacity:.82}
                     .nsx-profile-card{overflow-x:hidden!important;overflow-y:auto!important;touch-action:pan-y;-webkit-overflow-scrolling:touch}
-                    .nsx-card-section{margin-top:8px;line-height:1.6}
-                    .nsx-profile-card>.nsx-card-id{margin:0 0 12px;line-height:1.6}
-                    .nsx-profile-card>.nsx-card-id{background:linear-gradient(120deg,rgba(255,255,255,.28),rgba(255,255,255,.03) 52%,rgba(255,255,255,.12)),rgba(255,85,46,.78)!important;color:#58200f!important;backdrop-filter:blur(var(--nsx-blur)) saturate(145%);-webkit-backdrop-filter:blur(var(--nsx-blur)) saturate(145%)}
-                    .dark-layout .nsx-profile-card>.nsx-card-id,html.dark .nsx-profile-card>.nsx-card-id{background:linear-gradient(120deg,rgba(255,255,255,.20),rgba(255,255,255,.02) 52%,rgba(255,255,255,.10)),rgba(255,85,46,.88)!important;color:#351207!important}
-                    .nsx-card-rulings-status{text-align:center;margin-top:6px;color:var(--nsx-muted)}
-                    .nsx-card-rulings-status button{border:0;background:none;color:var(--nsx-accent);font:inherit;cursor:pointer}
-                    .nsx-ruling-row{display:flex;align-items:baseline;gap:6px;white-space:nowrap;text-align:left;border-left:2px solid #bb7952;padding-left:7px;margin:6px 0}
+                    .nsx-card-section{margin-top:10px;line-height:1.5}
+                    .nsx-card-summary{margin-top:0;display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:1.4}
+                    .nsx-summary-tenure{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:2px 6px;padding-bottom:8px;border-bottom:1px solid var(--nsx-divider);font-size:10.8px;color:var(--nsx-ink);opacity:.9}
+                    .nsx-card-joined-meta{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
+                    .nsx-card-joined-meta:hover{opacity:1}
+                    .nsx-joined-compact{display:inline-flex;align-items:center;gap:4px}
+                    .nsx-joined-compact[hidden],.nsx-joined-expanded[hidden]{display:none!important}
+                    .nsx-joined-expanded{display:flex;flex-direction:column;gap:2px;line-height:1.35}
+                    .nsx-joined-full-title{font-size:11px;font-weight:700;color:var(--nsx-ink)}
+                    .nsx-joined-full-sub{font-size:10px;font-weight:400;color:var(--nsx-muted)}
+                    .nsx-card-joined-meta b,.nsx-card-joined-meta time{color:var(--nsx-ink);font-weight:700}
+                    .nsx-card-sep{opacity:.45}
+                    .nsx-card-countdown{margin-inline-start:auto;white-space:nowrap;font-size:10px;color:var(--nsx-ink);opacity:.8;font-variant-numeric:tabular-nums}
+                    .nsx-summary-grid{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:0px 18px}
+                    .nsx-summary-grid::before{content:"";position:absolute;left:50%;top:5px;bottom:5px;width:1px;transform:translateX(-50%);background:var(--nsx-divider);pointer-events:none}
+                    .nsx-summary-item{display:flex;align-items:center;gap:4px;min-width:0;padding:3px 5px;margin:0 -5px;border-radius:6px;text-decoration:none!important;color:var(--nsx-ink)!important;transition:background-color .15s ease,color .15s ease}
+                    .nsx-summary-item svg{width:11px;height:11px;flex-shrink:0;opacity:.72;transition:opacity .15s ease,color .15s ease}
+                    .nsx-summary-label{font-size:10.5px;font-weight:500;color:var(--nsx-ink);opacity:.82;white-space:nowrap;transition:color .15s ease,opacity .15s ease}
+                    .nsx-summary-val{margin-inline-start:auto;font-size:11.5px;font-weight:700;color:var(--nsx-ink);font-variant-numeric:tabular-nums;transition:color .15s ease}
+                    a.nsx-summary-item .nsx-summary-val{color:var(--nsx-accent)!important;text-decoration:underline;text-decoration-color:rgba(70,121,170,.42);text-decoration-thickness:1px;text-underline-offset:2.5px}
+                    :is(.dark,.dark-layout) a.nsx-summary-item .nsx-summary-val{text-decoration-color:rgba(134,183,240,.45)}
+                    a.nsx-summary-item:hover{background:rgba(70,121,170,.08)}
+                    :is(.dark,.dark-layout) a.nsx-summary-item:hover{background:rgba(134,183,240,.11)}
+                    a.nsx-summary-item:hover svg,a.nsx-summary-item:hover .nsx-summary-label,a.nsx-summary-item:hover .nsx-summary-val{color:var(--nsx-accent)!important;opacity:1}
+                    a.nsx-summary-item:hover .nsx-summary-val{text-decoration-color:var(--nsx-accent)}
+                    .nsx-card-rulings-title{display:block;margin-bottom:8px;font-size:12px;font-weight:600;line-height:1.35}
+                    .nsx-card-rulings-status{text-align:center;margin-top:6px;font-size:10.5px;color:var(--nsx-muted)}
+                    .nsx-card-rulings-status button{border:0;background:none;color:var(--nsx-accent);font:inherit;padding:0;cursor:pointer}
+                    .nsx-ruling-row{display:flex;align-items:baseline;gap:6px;white-space:nowrap;text-align:left;border-left:2px solid #bb7952;padding-left:7px;margin:5px 0;font-size:10.5px;line-height:1.45}
                     .nsx-ruling-list{display:flow-root}
-                    .nsx-ruling-list-expanded{max-height:min(220px,40dvh);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;touch-action:pan-y}
+                    .nsx-ruling-list-expanded{max-height:min(180px,34dvh);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;touch-action:pan-y}
                     .nsx-ruling-list [hidden]{display:none!important}
-                    .nsx-card-rulings-status .nsx-ruling-toggle{display:grid;place-items:center;width:100%;height:20px;padding:0;margin:0;line-height:1}
-                    .nsx-card-section.nsx-card-rulings:has(.nsx-ruling-toggle){padding-bottom:3px!important}
+                    .nsx-card-rulings-status .nsx-ruling-toggle{display:grid;place-items:center;width:100%;height:18px;padding:0;margin:4px 0 0;line-height:1;opacity:.75}
+                    .nsx-card-rulings-status .nsx-ruling-toggle:hover{opacity:1}
+                    .nsx-card-section.nsx-card-rulings:has(.nsx-ruling-toggle){padding-bottom:5px!important}
                     .nsx-ruling-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
                     .nsx-ruling-actions{min-width:0}
-                    .nsx-ruling-reason{margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--nsx-muted);font-size:11px}
-                    .nsx-ruling-actions strong{display:block;overflow:hidden;text-overflow:ellipsis}
-                    .nsx-ruling-row time{flex:none;font-size:11px;font-variant-numeric:tabular-nums}
-                    .nsx-card-rulings-status[aria-busy="true"] button::before{content:"";display:inline-block;width:10px;height:10px;margin-inline-end:6px;border:1.5px solid currentColor;border-inline-end-color:transparent;border-radius:50%;vertical-align:-1px;animation:nsx-ruling-spin .75s linear infinite}
+                    .nsx-ruling-reason{margin-top:1px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--nsx-muted);font-size:10px;line-height:1.3}
+                    .nsx-ruling-actions strong{display:block;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+                    .nsx-ruling-row time{flex:none;font-size:10px;color:var(--nsx-muted);font-variant-numeric:tabular-nums}
+                    .nsx-card-rulings-status[aria-busy="true"] button::before{content:"";display:inline-block;width:9px;height:9px;margin-inline-end:5px;border:1.5px solid currentColor;border-inline-end-color:transparent;border-radius:50%;vertical-align:-1px;animation:nsx-ruling-spin .75s linear infinite}
                     @keyframes nsx-ruling-spin{to{transform:rotate(360deg)}}
                     @media(prefers-reduced-motion:reduce){.nsx-card-rulings-status[aria-busy="true"] button::before{animation:none}}
                     .nsx-ruling-row{--ruling-warning:#945123;--ruling-positive:#197447;--ruling-category:#245c9a}
                     .nsx-ruling-warning{color:var(--ruling-warning)}
                     .nsx-ruling-positive{color:var(--ruling-positive)}
                     .nsx-ruling-category{color:var(--ruling-category)}
-                    .nsx-ruling-neutral{color:var(--nsx-muted)}
+                    .nsx-ruling-neutral{color:var(--nsx-ink)}
                     .nsx-ruling-row[data-tone="warning"]{border-left-color:var(--ruling-warning)}
                     .nsx-ruling-row[data-tone="positive"]{border-left-color:var(--ruling-positive)}
                     .nsx-ruling-row[data-tone="category"]{border-left-color:var(--ruling-category)}
                     .nsx-ruling-row[data-tone="neutral"]{border-left-color:var(--nsx-muted)}
                     :is(.dark,.dark-layout) .nsx-ruling-row{--ruling-warning:#eab48c;--ruling-positive:#7ed9a8;--ruling-category:#94c3ff}
-                    .nsx-card-summary{padding:12px!important}
-                    .nsx-card-section{padding:10px!important}
-                    .nsx-card-detail-row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-                    .nsx-card-detail-note{margin-top:5px;color:var(--nsx-muted);overflow-wrap:anywhere}
                     .nsx-profile-card a{color:var(--nsx-accent)!important}
                     .nsx-profile-card .layui-badge{background:transparent!important;color:var(--nsx-accent)!important;border:0!important;padding:0 2px;font-weight:600}
-                    .nsx-profile-card .nsx-achievement-notice{border:0!important;color:var(--nsx-muted)!important;font-size:10px!important;font-weight:400!important;margin-top:10px!important;padding-top:0!important}
+                    .nsx-profile-card .nsx-achievement-notice{border:0!important;color:var(--nsx-muted)!important;font-size:8.5px!important;line-height:1.35!important;letter-spacing:-.01em;font-weight:400!important;margin-top:10px!important;padding:0 2px!important}
                     @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.nsx-profile-card{background:var(--nsx-fallback)}}
 
                     .nsx-profile-card,.nsx-profile-card .nsx-card-summary,.nsx-profile-card .nsx-card-id,.nsx-profile-card .nsx-card-section{border:0!important;outline:0!important}
-                    .nsx-profile-card .nsx-card-summary,.nsx-profile-card .nsx-card-section,.nsx-profile-card .nsx-card-id{box-shadow:0 3px 12px rgba(20,40,65,.045)}
-                    .nsx-profile-card .nsx-reference-score{font-size:20px;line-height:1.2;flex-shrink:0}
                     .nsx-safety-gradient{background:var(--nsx-score-fill);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-                    .nsx-safety-guide{font-size:10px;line-height:1.6;color:var(--nsx-muted);margin-top:9px}
-                    .nsx-safety-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0}
+                    :is(.dark,.dark-layout) .nsx-safety-gradient{filter:brightness(1.6) saturate(1.2)}
+                    .nsx-safety-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0}
                     .nsx-safety-row small,.nsx-safety-caption{color:var(--nsx-muted)}
-                    .nsx-safety-total{display:flex;align-items:baseline;gap:6px;margin:8px 0 2px}.nsx-safety-total strong{font-size:30px;line-height:1.15}.nsx-safety-total span{font-size:11px;color:var(--nsx-muted)}
-                    .nsx-safety-section .nsx-safety-metrics{margin-top:6px}
-                    .nsx-safety-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.nsx-safety-metrics>div{display:flex;flex-direction:column;gap:2px;padding:5px 7px;border-radius:8px;background:var(--nsx-surface)}.nsx-safety-metrics span{font-size:11px;color:var(--nsx-muted)}.nsx-safety-metrics b{font-size:17px;line-height:1.4}
-                    .nsx-safety-warnings,.nsx-safety-details ul{padding-left:16px;margin:8px 0;font-size:11px;line-height:1.5}.nsx-profile-card>.nsx-safety-details{margin-top:8px;padding:5px 10px!important;font-size:11px;line-height:1.6}.nsx-safety-details summary{cursor:pointer;color:var(--nsx-accent)}
+                    .nsx-safety-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+                    .nsx-safety-metrics>div{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 7px;border-radius:4px;background:rgb(193 193 193 / 11%)}
+                    .nsx-safety-metrics span{font-size:10.6px;color:var(--nsx-muted);white-space:nowrap}
+                    .nsx-safety-metrics b{font-size:12px;line-height:1.25;font-variant-numeric:tabular-nums}
+                    .nsx-safety-warnings,.nsx-safety-details ul{padding-left:14px;margin:6px 0 0;font-size:10px;line-height:1.45}
+                    .nsx-profile-card>.nsx-safety-details{margin-top:10px;padding:8px 11px!important;font-size:10px;line-height:1.5}
+                    .nsx-safety-details summary{cursor:pointer;color:var(--nsx-accent);font-size:10.5px;line-height:1.4}
 
                     .nsx-safety-section,.nsx-safety-details{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
-                    .nsx-score-heading{font-size:12px;margin:0 0 4px}.nsx-score-status{font-size:10px;line-height:1.3;padding:2px 6px;border-radius:5px;background:var(--nsx-surface);color:var(--nsx-accent);white-space:nowrap}
+                    .nsx-score-heading{font-size:12px;margin:0 0 8px}.nsx-score-status{font-size:9.5px;line-height:1.2;padding:2.4px 4px;border-radius:5px;background:var(--nsx-surface);color:var(--nsx-accent);white-space:nowrap}
                     .nsx-score-hero{display:grid;grid-template-columns:max-content minmax(0,1fr);margin:0 0 10px;column-gap:10px;align-items:center}
-                    .nsx-score-number{font-family:inherit;font-size:42px;line-height:1;font-weight:700;letter-spacing:normal;filter:drop-shadow(0 1px 1px rgba(0,0,0,.16))}
-                    .nsx-score-verdict{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;line-height:1.35}
-                    .nsx-score-grade{display:inline-block;padding:1px 4px;border-radius:4px;color:#fff;font-size:10px;line-height:1.4}
-                    .nsx-score-verdict p{margin:0;font-size:10px;line-height:1.4;color:var(--nsx-muted);overflow-wrap:anywhere}
-                    .nsx-score-scale{margin-top:4px}.nsx-score-track{height:9px;border-radius:6px;position:relative}
-                    .nsx-score-marker{position:absolute;top:50%;transform:translate(-50%,-50%);width:12px;height:12px;border:2px solid #fff;border-radius:50%;box-sizing:border-box;box-shadow:0 0 0 1px #25314466,0 1px 4px #0004;background:transparent}
-                    .nsx-score-ticks{position:relative;height:18px;margin-top:4px;color:var(--nsx-muted);font-size:9px;line-height:14px}.nsx-score-ticks span{position:absolute;transform:translateX(-50%)}.nsx-score-ticks span:first-child{transform:none}.nsx-score-ticks span:last-child{transform:translateX(-100%)}
-                    .nsx-score-bands{display:grid;color:var(--nsx-muted);font-size:9px;text-align:center;line-height:1.4}
-                    .nsx-score-guide{list-style:none!important;padding:0!important;margin:8px 0 0!important;font-size:9px;line-height:1.65;color:var(--nsx-muted)}.nsx-score-guide li{display:flex;align-items:flex-start;gap:6px;margin:5px 0}.nsx-score-guide svg{width:10px;height:10px;flex:0 0 10px;margin-top:2px;color:var(--nsx-accent)}.nsx-score-guide b{font-weight:500;color:var(--nsx-ink)}
-                    .nsx-safety-breakdown,.nsx-safety-daily,.nsx-safety-formula{margin:8px 0 0;line-height:1.6}
-                    .nsx-safety-details .nsx-safety-breakdown,.nsx-safety-details .nsx-safety-formula{font-size:10px}
+                    .nsx-score-number{font-family:inherit;font-size:30px;line-height:1;font-weight:700;letter-spacing:normal;filter:drop-shadow(0 1px 1px rgba(0,0,0,.14))}
+                    :is(.dark,.dark-layout) .nsx-score-number{filter:brightness(1.6) saturate(1.2) drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+                    .nsx-score-verdict{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;line-height:1.3}
+                    .nsx-score-grade{display:inline-block;padding:1px 3px;border-radius:4px;color:#fff;font-size:8.8px;line-height:1.3;flex-shrink:0}
+                    .nsx-score-verdict p{margin:0;font-size:9px;line-height:1.35;color:var(--nsx-muted);overflow-wrap:anywhere}
+                    .nsx-score-scale{margin-top:6px}.nsx-score-track{height:6px;border-radius:5px;position:relative}
+                    .nsx-score-marker{position:absolute;top:50%;transform:translate(-50%,-50%);width:10px;height:10px;border:2px solid #fff;border-radius:50%;box-sizing:border-box;box-shadow:0 0 0 1px #25314466,0 1px 3px #0004;background:transparent}
+                    .nsx-score-ticks{position:relative;height:13px;margin-top:4px;color:var(--nsx-muted);font-size:8.5px;line-height:13px}.nsx-score-ticks span{position:absolute;transform:translateX(-50%)}.nsx-score-ticks span:first-child{transform:none}.nsx-score-ticks span:last-child{transform:translateX(-100%)}
+                    .nsx-score-bands{display:grid;color:var(--nsx-muted);font-size:8.5px;text-align:center;line-height:1.3;margin-top:2px}
+                    .nsx-score-guide{list-style:none!important;padding:0!important;margin:7px 0 2px!important;font-size:9.5px;line-height:1.5;color:var(--nsx-muted)}.nsx-score-guide[hidden]{display:none!important}.nsx-score-guide li{display:flex;align-items:flex-start;gap:5px;margin:2.5px 0}.nsx-score-guide svg{width:10px;height:10px;flex:0 0 10px;margin-top:2px;color:var(--nsx-accent)}.nsx-score-guide b{font-weight:500;color:var(--nsx-ink)}
+                    .nsx-card-section.nsx-safety-section:has(.nsx-score-guide-toggle){padding-bottom:5px!important}
+                    .nsx-score-guide-toggle{display:grid;place-items:center;width:100%;height:18px;padding:0;margin:6px 0 0;border:0;background:none;color:var(--nsx-accent);cursor:pointer;opacity:.75;line-height:1}
+                    .nsx-score-guide-toggle:hover{opacity:1}
+                    .nsx-score-guide-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+                    .nsx-safety-breakdown,.nsx-safety-daily,.nsx-safety-formula{margin:5px 0 0;line-height:1.45}
+                    .nsx-safety-details .nsx-safety-breakdown,.nsx-safety-details .nsx-safety-formula{font-size:9.5px}
                     .nsx-safety-formula{overflow-wrap:anywhere}
                     .nsx-safety-details .nsx-safety-component-label{font-size:9px}
                     .nsx-safety-summary-heading{display:inline-flex;flex-wrap:wrap;align-items:center;column-gap:3px;max-width:100%;vertical-align:middle}
-                    .nsx-safety-summary-heading small{font-size:8px;color:var(--nsx-muted)}
-                    .nsx-card-bio{white-space:pre-wrap;overflow-wrap:anywhere}
+                    .nsx-safety-summary-heading small{font-size:8.5px;color:var(--nsx-muted)}
                     .nsx-mobile .nsx-user-info-display .nsx-lv-badge{display:inline-flex!important;align-items:center!important;justify-content:center;vertical-align:middle}
                     @media(max-width:760px){.nsx-user-info-display .nsx-lv-badge{display:inline-flex!important;align-items:center!important;justify-content:center;vertical-align:middle}}
                     .nsx-author-name-line{min-width:0}
@@ -7099,6 +7387,7 @@ function calculateSafety(input,now=Date.now()){
                 const postKey = url => url.pathname.match(/^\/post-(\d+)-\d+\/?$/)?.[1];
                 const post = postKey(new URL(location.href));
                 if (!post) return;
+                if (typeof GM_addElement === 'function') ensureNativeCommentMenuBridge();
 
                 const parseLink = (href, base = location.href) => {
                     try { return new URL(href, base); } catch { return null; }
@@ -7396,19 +7685,103 @@ function calculateSafety(input,now=Date.now()){
                     @media (prefers-reduced-motion:reduce){
                         .nsx-tree-preview-segments::before,.nsx-comment-tree-track::before,.nsx-tree-save-data::after{transition:none}
                     }
+                    .nsx-fallback-comment-menu{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:14px;margin-top:6px;font-size:13px;line-height:1.4;color:#8a94a6}
+                    .nsx-fallback-comment-menu .menu-item{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:inherit;cursor:pointer}
+                    .nsx-fallback-comment-menu .menu-item:hover{color:var(--link-color,#4679aa)}
+                    .nsx-fallback-comment-menu .menu-item svg{width:14px;height:14px;flex:none}
+                    :is(.dark,.dark-layout) .nsx-fallback-comment-menu{color:#9ca3af}
                 `);
 
                 let enabled = ctx.store.get(settingKey, false);
-                let list = null, timer;
+                let list = null, timer, opContextRow = null;
                 const contextRows = new Map();
                 const contextMenus = new WeakMap();
                 const removeContextRow = row => {
                     contextMenus.get(row)?.$destroy?.();
                     contextMenus.delete(row);
+                    row.querySelector('.nsx-fallback-comment-menu')?.remove();
                     row.remove();
+                };
+                const insertReplyText = async snippet => {
+                    let state = editorState();
+                    if (!state.cm && !state.ta) {
+                        document.querySelector('#back-to-comment')?.click();
+                        for (let i = 0; i < 20; i++) {
+                            await new Promise(resolve => setTimeout(resolve, 100));
+                            state = editorState();
+                            if (state.cm || state.ta) break;
+                        }
+                    }
+                    if (!state.cm && !state.ta) return;
+                    state.editor?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+                    const current = state.text || '';
+                    const next = current.trim() ? `${current.replace(/\s+$/, '')}\n${snippet}` : snippet;
+                    if (state.cm) {
+                        state.cm.setValue(next);
+                        const lastLine = Math.max(0, state.cm.lineCount() - 1);
+                        state.cm.setCursor(lastLine, state.cm.getLine(lastLine)?.length || 0);
+                        state.cm.focus();
+                    } else if (state.ta) {
+                        state.ta.value = next;
+                        state.ta.dispatchEvent(new Event('input', { bubbles: true }));
+                        state.ta.focus();
+                        state.ta.setSelectionRange(next.length, next.length);
+                    }
+                };
+                const findNativeMenuIcon = label => {
+                    for (const node of document.querySelectorAll('.comment-menu:not(.nsx-fallback-comment-menu) .menu-item')) {
+                        if (node.textContent.trim() === label) {
+                            const svg = node.querySelector('svg');
+                            if (svg) return svg.cloneNode(true);
+                        }
+                    }
+                    return null;
+                };
+                const mountFallbackCommentMenu = (row, item) => {
+                    if (!row || row.querySelector('.comment-menu')) return;
+                    const nativeMenu = document.querySelector('.comment-menu:not(.nsx-fallback-comment-menu)');
+                    const scopeAttr = nativeMenu ? [...nativeMenu.attributes].find(attr => attr.name.startsWith('data-v-'))?.name : '';
+                    const applyScope = node => { if (scopeAttr) node.setAttribute(scopeAttr, ''); return node; };
+                    const menu = applyScope(document.createElement('div'));
+                    menu.className = 'comment-menu nsx-fallback-comment-menu';
+                    const author = row.querySelector('.author-info > a[href*="/space/"], .author-info a[href*="/space/"]')?.textContent.trim() || '';
+                    const floor = Number.isSafeInteger(item?.floor) ? `#${item.floor}` : '';
+                    const floorHref = floor ? (parseLink(row.querySelector('.floor-link')?.getAttribute('href') || floor, item?.base || location.href)?.href || '') : '';
+                    const floorRef = floor && floorHref ? `[${floor}](${floorHref})` : floor;
+                    const mention = [author && `@${author}`, floorRef].filter(Boolean).join(' ');
+                    const makeItem = (label, fallbackSvg, onClick) => {
+                        const button = applyScope(document.createElement('button'));
+                        button.type = 'button';
+                        button.className = 'menu-item';
+                        const icon = findNativeMenuIcon(label);
+                        if (icon) button.append(icon);
+                        else button.insertAdjacentHTML('beforeend', fallbackSvg);
+                        const span = applyScope(document.createElement('span'));
+                        span.textContent = label;
+                        button.append(span);
+                        button.addEventListener('click', event => {
+                            event.preventDefault();
+                            onClick();
+                        });
+                        return button;
+                    };
+                    const quoteSvg = `<svg ${scopeAttr ? `${scopeAttr}="" ` : ''}class="iconpark-icon" aria-hidden="true"><use ${scopeAttr ? `${scopeAttr}="" ` : ''}href="#quote"></use></svg>`;
+                    const replySvg = `<svg ${scopeAttr ? `${scopeAttr}="" ` : ''}class="iconpark-icon" aria-hidden="true"><use ${scopeAttr ? `${scopeAttr}="" ` : ''}href="#back"></use></svg>`;
+                    const quoteBtn = makeItem('引用', quoteSvg, () => {
+                        const quoted = (item?.content?.textContent || row.querySelector('.post-content, .comment-content')?.textContent || '')
+                            .trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 4).map(line => `> ${line}`).join('\n');
+                        const snippet = `${mention ? `${mention}\n` : ''}${quoted ? `${quoted}\n\n` : ''}`;
+                        if (snippet) insertReplyText(snippet);
+                    });
+                    const replyBtn = makeItem('回复', replySvg, () => {
+                        insertReplyText(mention ? `${mention} ` : '');
+                    });
+                    menu.append(quoteBtn, replyBtn);
+                    row.append(menu);
                 };
                 const pageCache = new Map();
                 const pendingPages = new Map();
+                const retriedPages = new Set();
                 const waterfallEnabled = () => ctx.store.get('loading_comment.enabled', false);
                 const stopPreloading = () => {
                     for (const [key, controller] of pendingPages) {
@@ -7426,6 +7799,68 @@ function calculateSafety(input,now=Date.now()){
                 let applied = new Map();
                 let applyVisibility = () => {};
                 let revealFloor = () => null;
+                const currentPageOnLoad = pageOf(new URL(location.href)) || 1;
+                let anchorPending = Boolean(location.hash) || currentPageOnLoad > 1;
+                let anchorSettleTimer = null, anchorMaxTimer = null, anchorResizeObserver = null;
+                const stopAnchorSettle = () => {
+                    clearTimeout(anchorSettleTimer);
+                    clearTimeout(anchorMaxTimer);
+                    anchorSettleTimer = null;
+                    anchorMaxTimer = null;
+                    anchorResizeObserver?.disconnect();
+                    anchorResizeObserver = null;
+                };
+                const cancelAnchorScroll = () => {
+                    anchorPending = false;
+                    stopAnchorSettle();
+                };
+                window.addEventListener('wheel', cancelAnchorScroll, { passive: true, once: true });
+                window.addEventListener('touchstart', cancelAnchorScroll, { passive: true, once: true });
+                const scrollRowVisible = row => {
+                    if (!row) return;
+                    let headerBottom = 0;
+                    for (let node = document.elementFromPoint(Math.floor(window.innerWidth / 2), 16); node && node !== document.body; node = node.parentElement) {
+                        const pos = getComputedStyle(node).position;
+                        if (pos === 'fixed' || pos === 'sticky') {
+                            headerBottom = Math.max(headerBottom, node.getBoundingClientRect().bottom);
+                        }
+                    }
+                    const offset = Math.max(84, headerBottom + 24);
+                    const top = Math.max(0, row.getBoundingClientRect().top + window.scrollY - offset);
+                    window.scrollTo({ top, behavior: 'auto' });
+                };
+                const scrollToPendingAnchor = row => {
+                    stopAnchorSettle();
+                    if (!anchorPending || !row) return;
+                    const done = pendingPages.size === 0;
+                    const align = () => {
+                        if (!anchorPending || !row.isConnected) return false;
+                        scrollRowVisible(row);
+                        return true;
+                    };
+                    requestAnimationFrame(() => {
+                        if (!align() || !done) return;
+                        const finish = () => {
+                            stopAnchorSettle();
+                            align();
+                            anchorPending = false;
+                        };
+                        const bump = () => {
+                            clearTimeout(anchorSettleTimer);
+                            anchorSettleTimer = setTimeout(finish, 250);
+                        };
+                        if (typeof ResizeObserver === 'function') {
+                            anchorResizeObserver = new ResizeObserver(() => {
+                                if (align()) bump();
+                                else stopAnchorSettle();
+                            });
+                            if (opContextRow?.isConnected) anchorResizeObserver.observe(opContextRow);
+                            if (list?.isConnected) anchorResizeObserver.observe(list);
+                        }
+                        bump();
+                        anchorMaxTimer = setTimeout(finish, 4000);
+                    });
+                };
 
                 const readFloor = (row, base = location.href) => {
                     const link = row.querySelector('.floor-link');
@@ -7458,14 +7893,22 @@ function calculateSafety(input,now=Date.now()){
                 // Keep the original pager nodes for def mode and for waterfall navigation.
                 const previewPagers = new Map();
 
-                const previewPageNumbers = (current, loaded, last) => {
-                    const numbers = current > 1 ? [1, current] : [current];
-                    for (let page = loaded + 1; page <= Math.min(last, loaded + 3); page++) numbers.push(page);
-                    if (last > loaded + 3) numbers.push(last);
+                const previewPageNumbers = (current, mergedFirstWindow, maxLoaded, last) => {
+                    const numbers = [];
+                    if (mergedFirstWindow) {
+                        numbers.push(1);
+                    } else if (current <= 8) {
+                        for (let page = 1; page <= current; page++) numbers.push(page);
+                    } else {
+                        numbers.push(1, current - 2, current - 1, current);
+                    }
+                    for (let page = maxLoaded + 1; page <= Math.min(last, maxLoaded + 3); page++) numbers.push(page);
+                    if (last > maxLoaded + 3) numbers.push(last);
                     return numbers;
                 };
 
-                const makePreviewPager = (current, loaded, last) => {
+                const makePreviewPager = (current, mergedFirstWindow, maxLoaded, last) => {
+                    const activePage = mergedFirstWindow ? 1 : current;
                     const pageNode = (page, text, className, label) => {
                         const node = document.createElement(page ? 'a' : 'span');
                         node.className = className;
@@ -7474,25 +7917,25 @@ function calculateSafety(input,now=Date.now()){
                         if (label) node.setAttribute('aria-label', label);
                         return node;
                     };
-                    const prev = pageNode(current > 1 ? current - 1 : 0, '◀', 'pager-prev', '上一页');
-                    if (current === 1) {
+                    const prev = pageNode(activePage > 1 ? current - 1 : 0, '◀', 'pager-prev', '上一页');
+                    if (activePage <= 1) {
                         prev.classList.add('nsx-preview-pager-disabled');
                         prev.setAttribute('aria-disabled', 'true');
                     }
                     const links = [prev];
                     let previous = 0;
-                    for (const page of previewPageNumbers(current, loaded, last)) {
+                    for (const page of previewPageNumbers(current, mergedFirstWindow, maxLoaded, last)) {
                         if (page - previous > 1) links.push(pageNode(0, '…', 'nsx-preview-pager-gap'));
-                        const node = pageNode(page === current ? 0 : page, String(page), 'pager-pos');
-                        if (page === current) {
+                        const node = pageNode(page === activePage ? 0 : page, String(page), 'pager-pos');
+                        if (page === activePage) {
                             node.classList.add('nsx-preview-pager-current');
                             node.setAttribute('aria-current', 'page');
                         }
                         links.push(node);
                         previous = page;
                     }
-                    const next = pageNode(last > loaded ? loaded + 1 : 0, '▶', 'pager-next', '下一未加载页');
-                    if (last <= loaded) {
+                    const next = pageNode(last > maxLoaded ? maxLoaded + 1 : 0, '▶', 'pager-next', '下一未加载页');
+                    if (last <= maxLoaded) {
                         next.classList.add('nsx-preview-pager-disabled');
                         next.setAttribute('aria-disabled', 'true');
                     }
@@ -7500,27 +7943,41 @@ function calculateSafety(input,now=Date.now()){
                     return links;
                 };
 
-                const syncPreviewPagers = (result = null, currentUrl = null) => {
-                    const current = currentUrl ? pageOf(currentUrl) : 0;
+                const syncPreviewPagers = (pagerState = null) => {
+                    const current = pagerState?.current || 0;
+                    const mergedFirstWindow = Boolean(pagerState?.mergedFirstWindow);
+                    const maxLoaded = pagerState?.maxLoaded || 0;
+                    const last = pagerState?.last || 0;
                     for (const [pager, state] of previewPagers) {
                         const intact = pager.isConnected && state.links.every(node => node.parentNode === pager);
-                        if (intact && state.result === result && state.current === current) continue;
+                        if (intact && state.current === current && state.mergedFirstWindow === mergedFirstWindow &&
+                            state.maxLoaded === maxLoaded && state.last === last) continue;
                         for (const node of state.links) node.remove();
                         if (intact) pager.insertBefore(state.original, pager === controls.parentNode ? controls : null);
                         previewPagers.delete(pager);
                     }
-                    if (!result) return;
-                    const loaded = pageOf(new URL(result.url));
-                    const last = result.hasNext ? Math.max(loaded + 1, result.lastPage) : loaded;
+                    if (!pagerState) return;
                     for (const selector of pagerSelectors) {
                         const pager = document.querySelector(selector);
                         if (!pager || previewPagers.has(pager)) continue;
                         const original = document.createDocumentFragment();
                         for (const node of [...pager.childNodes]) if (node !== controls) original.append(node);
-                        const links = makePreviewPager(current, loaded, last);
+                        const links = makePreviewPager(current, mergedFirstWindow, maxLoaded, last);
                         for (const node of links) pager.insertBefore(node, pager === controls.parentNode ? controls : null);
-                        previewPagers.set(pager, { original, links, result, current });
+                        previewPagers.set(pager, { original, links, current, mergedFirstWindow, maxLoaded, last });
                     }
+                };
+
+                const readLastPage = (doc, url, selector = '.nsk-pager a[href]') => {
+                    let last = pageOf(url) || 1;
+                    for (const link of doc.querySelectorAll(selector)) {
+                        if (link.matches('.pager-prev, .pager-next')) continue;
+                        const target = parseLink(link.getAttribute('href'), url.href);
+                        if (target?.origin === location.origin && postKey(target) === post) {
+                            last = Math.max(last, pageOf(target) || 1);
+                        }
+                    }
+                    return last;
                 };
 
                 const hasNextPage = (doc, url, selector = '.nsk-pager a[href]') => {
@@ -7552,25 +8009,54 @@ function calculateSafety(input,now=Date.now()){
                             const source = doc.querySelector(listSelector);
                             if (!source) throw new Error('未找到评论列表');
                             const rows = [...source.children];
-                            const records = readNativeComments(doc);
+                            const records = readNativeComments(doc, html);
+                            const commentRows = rows.filter(row => row.matches('.content-item'));
+                            const useFiltered = records.length !== rows.length && records.length === commentRows.length;
+                            let commentIndex = 0;
+                            let loggedRecordMismatch = false;
                             const items = rows.map((row, position) => {
+                                const isCommentRow = row.matches('.content-item');
+                                const idx = useFiltered ? (isCommentRow ? commentIndex++ : -1) : position;
                                 const item = readFloor(row, url.href);
                                 if (!item) return null;
-                                return { ...item, page: key, position, record: records.length === rows.length ? records[position] : null };
-                            }).filter(Boolean);
-                            let lastPage = pageOf(url);
-                            for (const link of doc.querySelectorAll('.nsk-pager a[href]')) {
-                                if (!/^\d+$/.test(link.textContent.trim())) continue;
-                                const target = parseLink(link.getAttribute('href'), url.href);
-                                if (target?.origin === location.origin && postKey(target) === post) {
-                                    lastPage = Math.max(lastPage, pageOf(target));
+                                let record = idx >= 0 && (useFiltered || records.length === rows.length) ? records[idx] : null;
+                                if (!record && records.length) {
+                                    const dataCommentId = row.getAttribute('data-comment-id') || row.querySelector('[data-comment-id]')?.getAttribute('data-comment-id') || '';
+                                    record = records.find(r => r && (
+                                        r.floor === item.floor ||
+                                        r.floorNum === item.floor ||
+                                        (dataCommentId && String(r.commentId ?? r.comment_id ?? r.id ?? '') === dataCommentId) ||
+                                        (item.anchor && String(r.commentId ?? r.comment_id ?? r.id ?? r.floor ?? '') === item.anchor)
+                                    )) || null;
                                 }
-                            }
-                            pageCache.set(key, { items, hasNext: hasNextPage(doc, url), lastPage, url: url.href });
+                                if (!record && !loggedRecordMismatch) {
+                                    loggedRecordMismatch = true;
+                                    console.warn('[NSX comment-menu] 楼层记录未匹配:', {
+                                        page: key, floor: item.floor, anchor: item.anchor,
+                                        rowsLen: rows.length, commentRowsLen: commentRows.length, recordsLen: records.length,
+                                        sampleKeys: records[0] ? Object.keys(records[0]) : null
+                                    });
+                                }
+                                return { ...item, page: key, position, record };
+                            }).filter(Boolean);
+                            const lastPage = readLastPage(doc, url);
+                            pageCache.set(key, {
+                                items,
+                                hasNext: hasNextPage(doc, url),
+                                lastPage,
+                                url: url.href,
+                                opPost: pageOf(url) === 1 ? doc.querySelector('.nsk-post') : null
+                            });
                             scheduleRender();
                         })
                         .catch(error => {
-                            if (!controller.signal.aborted) ctx.env.warn('评论树读取跨页楼层失败', error);
+                            if (controller.signal.aborted) return;
+                            ctx.env.warn('评论树读取跨页楼层失败', error);
+                            if (!retriedPages.has(key)) {
+                                retriedPages.add(key);
+                                pageCache.delete(key);
+                                setTimeout(scheduleRender, 800);
+                            }
                         })
                         .finally(() => {
                             clearTimeout(timeout);
@@ -7582,6 +8068,15 @@ function calculateSafety(input,now=Date.now()){
                 const clearContext = () => {
                     for (const row of contextRows.values()) removeContextRow(row);
                     contextRows.clear();
+                    const nativeOpPost = document.querySelector('.nsk-post:not(.nsx-tree-context-op)');
+                    if (nativeOpPost) {
+                        nativeOpPost.hidden = false;
+                        nativeOpPost.style.removeProperty('display');
+                    }
+                    if (opContextRow) {
+                        opContextRow.remove();
+                        opContextRow = null;
+                    }
                 };
 
                 const makeContextRow = (item, compact) => {
@@ -7699,7 +8194,13 @@ function calculateSafety(input,now=Date.now()){
                         contextRows.set(item.floor, row);
                         if (!contextMenus.has(row)) {
                             const menu = mountNativeCommentMenu(ctx, row, item.page, item.position, item.record);
-                            if (menu) contextMenus.set(row, menu);
+                            if (menu && row.querySelector('.comment-menu:not(.nsx-fallback-comment-menu)')) {
+                                row.querySelector('.nsx-fallback-comment-menu')?.remove();
+                                contextMenus.set(row, menu);
+                            } else {
+                                menu?.$destroy?.();
+                                if (!row.querySelector('.comment-menu')) mountFallbackCommentMenu(row, item);
+                            }
                         }
                         const imported = { ...item, row, children: [] };
                         linkItem(imported);
@@ -7710,32 +8211,87 @@ function calculateSafety(input,now=Date.now()){
                         const parent = ref.hash ? byAnchor.get(ref.hash) : byFloor.get(ref.floor);
                         return parent?.floor === ref.floor ? parent : null;
                     };
+                    const neededFloors = new Set();
                     if (enabled) for (const item of byFloor.values()) {
                         const ref = readReference(item);
-                        item.parent = ref && loadedParent(ref);
-                        item.parent?.children.push(item);
+                        if (ref) neededFloors.add(ref.floor);
                     }
+                    const firstNativeFloor = nativeItems.find(Boolean)?.floor ?? Infinity;
                     const currentUrl = new URL(location.href);
-                    const currentPage = pageOf(currentUrl);
+                    const currentPage = pageOf(currentUrl) || 1;
                     const originalPager = [...previewPagers.values()][0]?.original;
+                    const docSource = originalPager || document;
+                    const docSelector = originalPager ? 'a[href]' : '.nsk-pager a[href]';
                     let hasNext = pages > 0 && (originalPager
                         ? hasNextPage(originalPager, currentUrl, 'a[href]')
                         : hasNextPage(document, currentUrl));
-                    let lastLoaded = null;
-                    for (let page = currentPage + 1; hasNext && page <= currentPage + pages; page++) {
-                        const url = new URL(`/post-${post}-${page}`, location.origin);
-                        const result = readPage(url);
-                        if (!result) break;
-                        lastLoaded = result;
-                        hasNext = result.hasNext;
-                        for (const candidate of [...result.items].sort((a, b) => a.floor - b.floor)) {
+                    let lastPage = pages > 0 ? readLastPage(docSource, currentUrl, docSelector) : currentPage;
+                    if (hasNext) lastPage = Math.max(lastPage, currentPage + 1);
+                    const mergedFirstWindow = pages > 0 && currentPage <= pages + 1;
+                    let maxLoadedPage = currentPage;
+                    let fetchedAny = false;
+                    let page1Result = null;
+                    const importPageResult = (page, result) => {
+                        fetchedAny = true;
+                        if (page === 1) page1Result = result;
+                        maxLoadedPage = Math.max(maxLoadedPage, page);
+                        lastPage = Math.max(lastPage, result.hasNext ? Math.max(page + 1, result.lastPage) : result.lastPage);
+                        const candidates = [...result.items].sort((a, b) => a.floor - b.floor);
+                        for (const candidate of candidates) {
                             if (byFloor.has(candidate.floor)) continue;
                             const ref = enabled ? readReference(candidate) : null;
                             const parent = ref && loadedParent(ref);
-                            if (!showAll && !parent) continue;
-                            const child = importItem(candidate);
-                            child.parent = parent;
-                            parent?.children.push(child);
+                            if (!showAll && !parent && !neededFloors.has(candidate.floor)) continue;
+                            importItem(candidate);
+                        }
+                    };
+                    let forwardBudget = pages;
+                    if (mergedFirstWindow && currentPage > 1) {
+                        for (let page = 1; page < currentPage; page++) {
+                            const result = readPage(new URL(`/post-${post}-${page}`, location.origin));
+                            if (!result) continue;
+                            importPageResult(page, result);
+                        }
+                        forwardBudget = Math.max(0, pages - (currentPage - 1));
+                    }
+                    for (let page = currentPage + 1; hasNext && page <= currentPage + forwardBudget; page++) {
+                        const result = readPage(new URL(`/post-${post}-${page}`, location.origin));
+                        if (!result) break;
+                        hasNext = result.hasNext;
+                        importPageResult(page, result);
+                    }
+                    if (enabled && (!mergedFirstWindow || currentPage === 1)) {
+                        const collectMissingPrev = () => {
+                            const missing = new Set();
+                            for (const item of byFloor.values()) {
+                                const ref = readReference(item);
+                                if (ref && ref.floor < firstNativeFloor && !loadedParent(ref)) missing.add(ref.floor);
+                            }
+                            return missing;
+                        };
+                        for (let back = 1; back <= 2 && currentPage - back >= 1; back++) {
+                            const missing = collectMissingPrev();
+                            if (!missing.size) break;
+                            const result = readPage(new URL(`/post-${post}-${currentPage - back}`, location.origin));
+                            if (!result) break;
+                            const candidates = [...result.items].sort((a, b) => b.floor - a.floor);
+                            for (const candidate of candidates) {
+                                if (byFloor.has(candidate.floor) || !missing.has(candidate.floor)) continue;
+                                importItem(candidate);
+                                const ref = readReference(candidate);
+                                if (ref && ref.floor < firstNativeFloor && !loadedParent(ref)) missing.add(ref.floor);
+                            }
+                        }
+                    }
+                    if (enabled) {
+                        for (const item of byFloor.values()) {
+                            item.children = [];
+                            item.parent = null;
+                        }
+                        for (const item of byFloor.values()) {
+                            const ref = readReference(item);
+                            item.parent = ref && loadedParent(ref);
+                            item.parent?.children.push(item);
                         }
                     }
                     for (const [floor, row] of contextRows) {
@@ -7744,26 +8300,77 @@ function calculateSafety(input,now=Date.now()){
                         contextRows.delete(floor);
                     }
                     const preloaded = [...context.values()].sort((a, b) => a.floor - b.floor);
-                    if (showAll) {
-                        syncPreviewPagers(lastLoaded, currentUrl);
-                        let next = null;
-                        for (let index = preloaded.length - 1; index >= 0; index--) {
-                            const { row } = preloaded[index];
-                            if (row.nextElementSibling !== next) list.insertBefore(row, next);
-                            next = row;
+                    const earlierPreloaded = preloaded.filter(item => item.floor < firstNativeFloor);
+                    const laterPreloaded = preloaded.filter(item => item.floor >= firstNativeFloor);
+                    const nativeOpPost = document.querySelector('.nsk-post:not(.nsx-tree-context-op)');
+                    if (showAll && mergedFirstWindow && currentPage > 1 && page1Result?.opPost &&
+                        !nativeOpPost?.querySelector('.post-content')) {
+                        if (!opContextRow) {
+                            opContextRow = safeContent(page1Result.opPost, page1Result.url, true);
+                            opContextRow.classList.add('nsx-tree-context-op');
+                        }
+                        if (nativeOpPost) {
+                            nativeOpPost.hidden = true;
+                            nativeOpPost.style.setProperty('display', 'none', 'important');
+                            if (opContextRow.previousElementSibling !== nativeOpPost) nativeOpPost.after(opContextRow);
+                        } else {
+                            const topPager = document.querySelector(pagerSelector);
+                            if (opContextRow.parentElement !== list.parentElement) {
+                                if (topPager && topPager.parentElement === list.parentElement) topPager.before(opContextRow);
+                                else list.before(opContextRow);
+                            }
+                        }
+                    } else {
+                        if (nativeOpPost) {
+                            nativeOpPost.hidden = false;
+                            nativeOpPost.style.removeProperty('display');
+                        }
+                        if (opContextRow) {
+                            opContextRow.remove();
+                            opContextRow = null;
                         }
                     }
-                    if (!enabled) return;
-                    const previewRows = preloaded.map(item => item.row);
-                    const rows = showAll ? [...nativeRows, ...previewRows] : [...previewRows, ...nativeRows];
-                    const items = showAll ? [...nativeItems, ...preloaded] : [...preloaded, ...nativeItems];
-                    if (!items.some(item => item?.parent)) return;
+                    if (showAll) {
+                        syncPreviewPagers(fetchedAny || currentPage <= pages + 1
+                            ? { current: currentPage, mergedFirstWindow, maxLoaded: maxLoadedPage, last: lastPage }
+                            : null);
+                        let beforeNext = nativeRows[0] || null;
+                        for (let index = earlierPreloaded.length - 1; index >= 0; index--) {
+                            const { row } = earlierPreloaded[index];
+                            if (row.nextElementSibling !== beforeNext) list.insertBefore(row, beforeNext);
+                            beforeNext = row;
+                        }
+                        let afterNext = null;
+                        for (let index = laterPreloaded.length - 1; index >= 0; index--) {
+                            const { row } = laterPreloaded[index];
+                            if (row.nextElementSibling !== afterNext) list.insertBefore(row, afterNext);
+                            afterNext = row;
+                        }
+                    }
+                    const resolveAnchorRow = () => {
+                        if (location.hash) {
+                            const key = location.hash.slice(1);
+                            return (byAnchor.get(key) || byFloor.get(Number(key)))?.row;
+                        }
+                        return showAll && mergedFirstWindow && currentPage > 1 ? nativeRows[0] : null;
+                    };
+                    if (!enabled) {
+                        scrollToPendingAnchor(resolveAnchorRow());
+                        return;
+                    }
+                    const nativePairs = nativeRows.map((row, i) => [row, nativeItems[i]]);
+                    const allPairs = showAll
+                        ? [...earlierPreloaded.map(item => [item.row, item]), ...nativePairs, ...laterPreloaded.map(item => [item.row, item])]
+                        : [...preloaded.map(item => [item.row, item]), ...nativePairs];
+                    if (!allPairs.some(([, item]) => item?.parent)) {
+                        scrollToPendingAnchor(resolveAnchorRow());
+                        return;
+                    }
                     list.classList.add('nsx-comment-tree-active');
 
                     // CSS order keeps native comment nodes and Vue's original indices in place.
                     const ordered = [], depths = new Map();
-                    for (const [index, row] of rows.entries()) {
-                        const item = items[index];
+                    for (const [row, item] of allPairs) {
                         if (item?.parent) continue;
                         const stack = [[row, item, 0]];
                         while (stack.length) {
@@ -7836,7 +8443,8 @@ function calculateSafety(input,now=Date.now()){
                         applyVisibility();
                         return item?.row;
                     };
-                    revealFloor(location.hash);
+                    const targetRow = revealFloor(location.hash);
+                    scrollToPendingAnchor(targetRow || resolveAnchorRow());
                 };
 
                 saveDataToggle.addEventListener('click', () => {
@@ -7867,18 +8475,22 @@ function calculateSafety(input,now=Date.now()){
                     if (target?.origin === location.origin && target.pathname === location.pathname && target.hash) revealFloor(target.hash);
                 }, true);
                 window.addEventListener('hashchange', () => {
-                    if (enabled) revealFloor(location.hash)?.scrollIntoView({block:'start'});
+                    anchorPending = Boolean(location.hash);
+                    if (enabled) scrollRowVisible(revealFloor(location.hash));
                 });
 
                 const watched = [listSelector, ...pagerSelectors].join(',');
+                const hasPendingMenus = () => [...contextRows.values()].some(row => !contextMenus.has(row));
                 const observer = new MutationObserver(records => {
                     if (!records.some(record => record.target === list || record.target.matches?.(watched) ||
                         [...record.addedNodes, ...record.removedNodes].some(node => node.nodeType === 1 &&
-                            (node.matches(watched) || node.querySelector(watched))) ||
+                            (node.matches(watched) || node.querySelector(watched) ||
+                             (hasPendingMenus() && (node.matches('.comment-menu:not(.nsx-fallback-comment-menu)') || node.querySelector('.comment-menu:not(.nsx-fallback-comment-menu)'))))) ||
                         (enabled && record.target.closest?.('ul.comments .post-content, ul.comments .comment-content')))) return;
                     scheduleRender();
                 });
                 observer.observe(document.body, {childList:true, subtree:true});
+                document.addEventListener('nsx-comment-menu-bridge-ready', () => { if (hasPendingMenus()) scheduleRender(); });
                 document.addEventListener('nsx-comment-autoload-change', render);
                 narrowScreen.addEventListener?.('change', render);
                 render();
@@ -8782,6 +9394,7 @@ function calculateSafety(input,now=Date.now()){
             GM_deleteValue: typeof GM_deleteValue === 'function' ? GM_deleteValue : undefined,
             GM_registerMenuCommand: typeof GM_registerMenuCommand === 'function' ? GM_registerMenuCommand : undefined,
             GM_unregisterMenuCommand: typeof GM_unregisterMenuCommand === 'function' ? GM_unregisterMenuCommand : undefined,
+            GM_addElement: typeof GM_addElement === 'function' ? GM_addElement : undefined,
 
             GM_openInTab: typeof GM_openInTab === 'function' ? GM_openInTab : undefined,
             GM_xmlhttpRequest: typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : undefined,
