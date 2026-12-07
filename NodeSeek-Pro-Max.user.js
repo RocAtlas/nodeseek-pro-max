@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.17
+// @version      1.6.18
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5652,7 +5652,11 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   .nsx-nl-act{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .nsx-nl-time{padding-left:6px}
   .nsx-nl-kids{margin:0 0 6px 10px}
-  .nsk-notification.nsx-nl-talk>div:not(.nsx-nl-root):not(.app-switch){display:flex;flex-direction:column;height:calc(100vh - var(--nl-talk-top,60px) - 10px);height:calc(100dvh - var(--nl-talk-top,60px) - 10px);min-height:360px}
+  .nsk-notification.nsx-nl-talk>div:not(.nsx-nl-root):not(.app-switch){position:fixed!important;z-index:2;left:var(--nl-talk-l,8px);width:var(--nl-talk-w,calc(100vw - 16px))!important;top:var(--nl-talk-top,64px);height:var(--nl-talk-h,calc(100dvh - 74px));display:flex;flex-direction:column;-webkit-backdrop-filter:none;backdrop-filter:none}
+  html.nsx-nl-lock{overflow:hidden!important;overscroll-behavior:none}
+  .nsx-nl-card,.nsx-nl-btn{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .nsx-nl-list{max-height:none;min-height:0;overflow:visible;overscroll-behavior:auto}
+  .nsx-nl-row{transition:none}
   .nsx-nl-talk>div>.app-switch,.nsx-nl-talk .message-input{flex:none}
   .nsx-nl-talk .message-wrapper{flex:1 1 auto;max-height:none!important;min-height:0!important}
 }
@@ -5922,15 +5926,28 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 
             // 路由：列表视图全部用新界面；点进具体私信会话时交给站点原页面
             let lastHash = null;
-            // 移动端私信：卡片高度 = 视口 − 卡片顶部位置 − 底部 10px，输入框始终在屏内
+            // 移动端私信：卡片固定在页头下方 10px 到屏幕底部 10px 之间（CSS 在 640px 以下才生效），页面本身锁定不滚动
+            const mqMobile = window.matchMedia('(max-width:640px)');
+            // 站点打开会话时会把消息滚动到底（连带滚动整个页面），锁定期间把页面拉回顶部
+            window.addEventListener('scroll', () => {
+                if (window.scrollY && mqMobile.matches && html.classList.contains('nsx-nl-lock')) window.scrollTo({ top: 0, behavior: "instant" });
+            }, { passive: true });
             const fitTalk = () => {
-                if (!host.classList.contains('nsx-nl-talk')) return;
-                const card = host.querySelector(':scope>div:not(.nsx-nl-root):not(.app-switch)');
-                if (!card) return;
-                const top = Math.max(0, Math.round(card.getBoundingClientRect().top + window.scrollY)) + 'px';
-                if (fitTalk.v !== top) { fitTalk.v = top; host.style.setProperty('--nl-talk-top', top); }
+                const talk = host.classList.contains('nsx-nl-talk');
+                html.classList.toggle('nsx-nl-lock', talk);
+                if (!talk) return;
+                if (!mqMobile.matches) return;
+                if (window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
+                const hr = host.getBoundingClientRect();
+                const top = Math.max(0, Math.round(hr.top + window.scrollY)) + 2;
+                const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+                host.style.setProperty('--nl-talk-top', top + 'px');
+                host.style.setProperty('--nl-talk-l', Math.round(hr.left) + 'px');
+                host.style.setProperty('--nl-talk-w', Math.round(hr.width) + 'px');
+                host.style.setProperty('--nl-talk-h', Math.max(240, Math.round(vh - top - 10)) + 'px');
             };
             window.addEventListener('resize', fitTalk, { passive: true });
+            window.visualViewport?.addEventListener('resize', fitTalk, { passive: true });
             const syncRoute = () => {
                 lastHash = location.hash;
                 if (isTalk()) {
@@ -5944,6 +5961,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 root.hidden = false;
                 host.classList.remove('nsx-nl-talk');
                 host.classList.add('nsx-nl-on');
+                fitTalk();
                 unhide();
                 const tab = location.hash.startsWith('#/reply') ? 'reply' : location.hash.startsWith('#/message') ? 'message' : 'atMe';
                 if (tab !== st.tab) $('[data-slot="list"]').scrollTop = 0;
@@ -5976,7 +5994,6 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 if (!root.isConnected) host.prepend(root);
                 guardSiteCm();
                 if (location.hash !== lastHash) syncRoute();
-                else fitTalk();
             }).observe(host, { childList: true, subtree: true });
 
             root.addEventListener('click', async e => {
