@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.5.88
+// @version      1.5.89
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5438,6 +5438,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         // 注入资源
         document.body?.insertAdjacentHTML("beforeend", SVG_SPRITE);
         addStyle("nsx-base", BASE_CSS);
+        // 移动端列表行离屏时跳过绘制与布局，滚动更顺滑；视觉不变（不依赖登录态，故放在启动时注入）
+        if (isMobileClient) addStyle("nsx-mobile-list-perf", "html.nsx-mobile :is(.post-list-item, .post-list .list-item){content-visibility:auto;contain-intrinsic-size:auto 76px}");
         // layui CSS
         addStyle("nsx-layui-css", bundledStyles.layui);
         addStyle("nsx-layui-dark", bundledStyles.layuiDark);
@@ -7119,8 +7121,6 @@ function calculateSafety(input,now=Date.now()){
                     .nsx-profile-card>.nsx-card-identity .nsx-card-detail-note.is-expanded{white-space:normal;overflow:visible}
                     .nsx-profile-card>.nsx-card-identity .nsx-card-bio{white-space:inherit;overflow-wrap:anywhere;color:var(--nsx-ink);opacity:.82}
                     .nsx-profile-card{overflow-x:hidden!important;overflow-y:auto!important;touch-action:pan-y;-webkit-overflow-scrolling:touch}
-                    /* 移动端列表行离屏时跳过绘制与布局，滚动更顺滑；视觉不变 */
-                    html.nsx-mobile :is(.post-list-item, .post-list .list-item){content-visibility:auto;contain-intrinsic-size:auto 76px}
                     .nsx-card-section{margin-top:10px;line-height:1.5}
                     .nsx-card-summary{margin-top:0;display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:1.4}
                     .nsx-summary-tenure{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:2px 6px;padding-bottom:8px;border-bottom:1px solid var(--nsx-divider);font-size:10.8px;color:var(--nsx-ink);opacity:.9}
