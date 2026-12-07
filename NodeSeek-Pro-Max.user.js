@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.20
+// @version      1.6.21
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5661,6 +5661,9 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   .nsx-nl-row{transition:none}
   .nsx-nl-card,.nsk-notification.nsx-nl-talk>div:not(.nsx-nl-root):not(.app-switch){border:1px solid rgba(15,23,42,.1);box-shadow:0 1px 2px rgba(15,23,42,.05),0 4px 10px -6px rgba(15,23,42,.12)}
   :is(.dark,.dark-layout) .nsx-nl-card,:is(.dark,.dark-layout) .nsk-notification.nsx-nl-talk>div:not(.nsx-nl-root):not(.app-switch){border-color:rgba(255,255,255,.12);box-shadow:0 4px 10px -6px rgba(0,0,0,.45)}
+  .nsx-nl-search{border:1px solid rgba(15,23,42,.14)}
+  :is(.dark,.dark-layout) .nsx-nl-search{border-color:rgba(255,255,255,.16)}
+  .nsx-nl-row{align-items:center}
   .nsx-nl-talk>div>.app-switch,.nsx-nl-talk .message-input{flex:none}
   .nsx-nl-talk .message-wrapper{flex:1 1 auto;max-height:none!important;min-height:0!important}
 }
