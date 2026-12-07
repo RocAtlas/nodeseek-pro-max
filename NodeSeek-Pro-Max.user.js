@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.29
+// @version      1.6.30
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5661,6 +5661,9 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   :is(.dark,.dark-layout) .nsx-nl-card,:is(.dark,.dark-layout) .nsk-notification.nsx-nl-talk>div:not(.nsx-nl-root):not(.app-switch){border-color:rgba(255,255,255,.12);box-shadow:0 4px 10px -6px rgba(0,0,0,.45)}
   .nsx-nl-search{border:1px solid rgba(15,23,42,.14)}
   :is(.dark,.dark-layout) .nsx-nl-search{border-color:rgba(255,255,255,.16)}
+  .nsx-nl-talk .message-input div.input-area{border-width:1px!important}
+  .nsx-nl-talk .message-input div.input-area:not(:focus-within){border-color:rgba(15,23,42,.14)!important}
+  :is(.dark,.dark-layout) .nsx-nl-talk .message-input div.input-area:not(:focus-within){border-color:rgba(255,255,255,.16)!important}
   .nsx-nl-row{align-items:center}
   .nsx-nl-talk>div>.app-switch,.nsx-nl-talk .message-input{flex:none}
   .nsx-nl-talk .message-wrapper{flex:1 1 auto;max-height:none!important;min-height:0!important}
@@ -5945,9 +5948,21 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 if (window.scrollY && mqMobile.matches && html.classList.contains('nsx-nl-lock')) window.scrollTo({ top: 0, behavior: "instant" });
             }, { passive: true });
             // 移动端列表同理：标题/按钮/分段留在顶部，卡片高度撑到屏幕底部 10px，只有列表在卡片内滚动
+            // 安卓 Chrome 默认弹出输入法时不缩小布局、而是平移整个可见区域，导致页头被切掉一半、卡片随地址栏伸缩上下跳动；
+            // 锁定期间让输入法直接压缩布局高度（interactive-widget=resizes-content），页面不再平移，卡片稳定贴在页头和输入法之间
+            const vpMeta = document.querySelector('meta[name="viewport"]');
+            const vpOrig = vpMeta ? vpMeta.getAttribute('content') || '' : null;
+            const setResizeMode = on => {
+                if (!vpMeta) return;
+                const base = vpOrig.replace(/,?\s*interactive-widget\s*=\s*[\w-]+/i, '');
+                const want = on ? (base ? base + ', ' : '') + 'interactive-widget=resizes-content' : vpOrig;
+                if (vpMeta.getAttribute('content') !== want) vpMeta.setAttribute('content', want);
+            };
             const fitTalk = () => {
                 const talk = host.classList.contains('nsx-nl-talk');
-                html.classList.toggle('nsx-nl-lock', talk || host.classList.contains('nsx-nl-on'));
+                const lock = talk || host.classList.contains('nsx-nl-on');
+                html.classList.toggle('nsx-nl-lock', lock);
+                setResizeMode(lock && mqMobile.matches);
                 if (!mqMobile.matches) return;
                 if (window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
                 const vv = window.visualViewport ? window.visualViewport.height : window.innerHeight;
