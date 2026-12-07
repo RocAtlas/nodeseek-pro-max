@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.21
+// @version      1.6.22
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6076,17 +6076,46 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             } catch (err) { /* 缓存损坏时忽略 */ }
             syncRoute();
             const getJson = async url => { try { return await (await fetch(url, { credentials: 'include' })).json(); } catch (err) { return null; } };
-            Promise.all([
+            let loading = null;
+            const loadLists = () => loading || (loading = Promise.all([
                 getJson('/api/notification/at-me/list'),
                 getJson('/api/notification/reply-to-me/list'),
                 getJson('/api/notification/message/list')
             ]).then(res => {
-                apply(res);
                 if (res.every(x => x?.success)) {
+                    apply(res);
                     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ me: meId(), v: res })); } catch (err) { /* 存储已满时忽略 */ }
-                }
+                } else if (!Object.values(st.data).every(Boolean)) apply(res);
                 if (!root.hidden) renderAll();
-            });
+            }).finally(() => { loading = null; }));
+            loadLists();
+
+            // 实时更新：每 5 秒查一次未读数（与旧版侧栏通知增强相同的机制：多标签页只由一个标签页轮询、
+            // 页面不可见时暂停、失败时退避），未读数有变化才重新拉取三个列表
+            let lastCounts = null;
+            const onCounts = counts => {
+                const key = ['atMe', 'reply', 'message'].map(k => Number(counts?.[k]) || 0).join(',');
+                if (lastCounts !== null && key !== lastCounts) loadLists();
+                lastCounts = key;
+            };
+            try {
+                const bn = new Broadcast('nsx_notify');
+                bn.on(m => { if (m?.data?.type === 'unreadCount' && m.data.counts) onCounts(m.data.counts); });
+                bn.task(async () => {
+                    const r = await fetch('/api/notification/unread-count', { credentials: 'include' });
+                    if (!r.ok) throw 0;
+                    const d = await r.json();
+                    if (d?.success && d.unreadCount) return { type: 'unreadCount', counts: d.unreadCount, timestamp: Date.now() };
+                    throw 0;
+                }, 5000);
+                // 切回本页时立即补拉一次，避免等满 5 秒
+                // 当前可见的标签页接管轮询（否则后台的新标签页会让前台页面收不到更新）
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden) return;
+                    try { localStorage.setItem(bn.KEY, bn.myId); bn._up(); } catch (err) { /* 存储不可用时沿用原分配 */ }
+                    if (lastCounts !== null) loadLists();
+                });
+            } catch (err) { /* 轮询不可用时仅保留首次加载 */ }
         });
     }
 
