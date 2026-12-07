@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.5.90
+// @version      1.6.15
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -30,7 +30,7 @@
 // @grant        GM.listValues
 // @grant        GM.openInTab
 // @grant        GM.xmlHttpRequest
-// @run-at       document-idle
+// @run-at       document-end
 // @license      GPL-3.0
 // @downloadURL https://update.greasyfork.org/scripts/605053/NodeSeek%20Pro%20Max.user.js
 // @updateURL https://update.greasyfork.org/scripts/605053/NodeSeek%20Pro%20Max.meta.js
@@ -40,6 +40,22 @@
 
 (function () {
     'use strict';
+    // 通知页：脚本第一时间隐藏站点原生内容并显示加载态，避免先闪一下官方样式（挂载完成后由通知模块移除）
+    if (location.pathname.startsWith('/notification')) {
+        try {
+            const html = document.documentElement;
+            html.classList.add('nsx-nl-pre');
+            const pre = document.createElement('style');
+            pre.id = 'nsx-nl-pre-style';
+            pre.textContent = 'html.nsx-nl-pre .nsk-notification>*{visibility:hidden!important}'
+                + 'html.nsx-nl-pre .nsk-notification{position:relative;min-height:320px;border-color:transparent!important;background:transparent!important;box-shadow:none!important}'
+                + 'html.nsx-nl-pre .nsk-notification::after{content:"";position:absolute;left:50%;top:120px;width:28px;height:28px;margin-left:-14px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(0,122,255,.18);border-top-color:#007aff;animation:nsx-nl-spin .8s linear infinite}'
+                + '@keyframes nsx-nl-spin{to{transform:rotate(360deg)}}';
+            (document.head || html).appendChild(pre);
+            // 兜底：万一后续初始化失败，不让页面一直处于隐藏状态
+            setTimeout(() => html.classList.remove('nsx-nl-pre'), 8000);
+        } catch (err) { /* 忽略 */ }
+    }
     function rulingLine(record) {
         let action = record.request;
         try { if (typeof action === 'string') action = JSON.parse(action); } catch { action = null; }
@@ -2152,7 +2168,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             ["code_highlight", "代码高亮"], ["callout", "Callout 提示块"]
         ]],
         ["签到与通知", [
-            ["sign_in", "自动签到"], ["signin_tips", "签到结果提示"], ["user_card_ext", "侧边栏通知增强"],
+            ["sign_in", "自动签到"], ["signin_tips", "签到结果提示"],
             ["email_nav_link", "邮箱入口"]
         ]]
     ];
@@ -4664,51 +4680,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         }
     }
 
-    const userCardExt = {
-        id: "userCardExt",
-        order: 200,
-        cfg: { user_card_ext: { enabled: true } },
-        meta: { user_card_ext: { label: "侧边卡片通知增强", group: "🧭 辅助工具" } },
-        match: ctx => ctx.loggedIn && (ctx.isPost || ctx.isList) && ctx.store.get("user_card_ext.enabled", true),
-        async init(ctx) {
-            const bn = new Broadcast("nsx_notify");
-            const card = $(".user-card .user-stat");
-            const last = card?.querySelector(".stat-block:first-child > :last-child");
-            if (!card || !last) return;
-
-            const atEl = last.cloneNode(true), msgEl = last.cloneNode(true);
-            last.after(atEl);
-            card.querySelector(".stat-block:last-child")?.append(msgEl);
-
-            const up = (el, href, icon, text, cnt) => {
-                const a = el.querySelector("a");
-                if (!a) return;
-                a.href = href;
-                el.querySelector("a svg use")?.setAttribute("href", icon);
-                const t = el.querySelector("a > :nth-child(2)");
-                if (t) t.textContent = `${text} `;
-                const c = el.querySelector("a > :last-child");
-                if (c) { c.textContent = cnt; c.classList.toggle("notify-count", cnt > 0); }
-            };
-            const upAll = c => { up(atEl, "/notification#/atMe", "#at-sign", "我", c.atMe); up(msgEl, "/notification#/message?mode=list", "#envelope-one", "私信", c.message); up(last, "/notification#/reply", "#remind-6nce9p47", "回复", c.reply); };
-
-            bn.on(({ data }) => { if (data?.type === "unreadCount" && data.counts) upAll(data.counts); });
-            bn.send({ type: "unreadCount", counts: ctx.user?.unViewedCount || {}, timestamp: Date.now() });
-            bn.task(async () => {
-                const r = await fetch("/api/notification/unread-count", { credentials: "include" });
-                if (!r.ok) throw 0;
-                const d = await r.json();
-                if (d?.success && d.unreadCount) return { type: "unreadCount", counts: d.unreadCount, timestamp: Date.now() };
-                throw 0;
-            }, 5000);
-        }
-    };
-
-    const __vite_glob_0_19 = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
-        __proto__: null,
-        default: userCardExt
-    }, Symbol.toStringTag, { value: 'Module' }));
-
     /* ==========================================================================
        [ 🎨 视觉美化 ] - 已访问帖子链接染色
        ========================================================================== */
@@ -5490,7 +5461,516 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     }
 
     // ===== 启动 =====
+    // ===== 通知中心：iOS 液态玻璃重构（/notification：@我 / 回复主题 / 私信列表；会话详情保留原页）=====
+    const NSX_NOTICE_CSS = `
+html.nsx-nl-pre .nsk-notification>:not(.nsx-nl-root){visibility:hidden!important}
+html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:transparent!important;background:transparent!important;box-shadow:none!important}
+.nsk-notification.nsx-nl-on>:not(.nsx-nl-root){display:none!important}
+.nsx-nl-root,.nsk-notification.nsx-nl-talk{
+  --nl-ink:#0f172a;--nl-ink2:#475569;--nl-sub:#64748b;
+  --nl-accent:#007aff;--nl-accent-soft:rgba(0,122,255,.12);--nl-accent-glow:rgba(0,122,255,.5);
+  --nl-red:#ff3b30;--nl-green:#34c759;--nl-green-soft:rgba(52,199,89,.15);--nl-indigo:#5856d6;--nl-indigo-soft:rgba(88,86,214,.12);
+  --nl-card:rgba(255,255,255,.4);--nl-card-strong:rgba(255,255,255,.88);--nl-rim:rgba(255,255,255,.78);--nl-row:rgba(255,255,255,.86);
+  --nl-divider:rgba(15,23,42,.075);--nl-seg:rgba(15,23,42,.065);--nl-seg-on:rgba(255,255,255,.94);--nl-input:rgba(255,255,255,.45);
+  --nl-spec:inset 0 1px 0 rgba(255,255,255,.94),inset 0 0 0 .5px rgba(255,255,255,.55);
+  --nl-shadow:0 20px 54px -14px rgba(15,23,42,.14),0 4px 16px -4px rgba(15,23,42,.06);
+  --nl-row-shadow:0 6px 20px -6px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.95);
+  --nl-pill-shadow:0 4px 14px rgba(15,23,42,.10),inset 0 1px 0 rgba(255,255,255,.96);
+  box-sizing:border-box;width:100%;padding:8px 0 40px;color:var(--nl-ink);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+:is(.dark,.dark-layout) .nsx-nl-root,:is(.dark,.dark-layout) .nsk-notification.nsx-nl-talk{
+  --nl-ink:#f8fafc;--nl-ink2:#cbd5e1;--nl-sub:#94a3b8;
+  --nl-accent:#0a84ff;--nl-accent-soft:rgba(10,132,255,.22);--nl-accent-glow:rgba(10,132,255,.65);
+  --nl-red:#ff453a;--nl-green:#30d158;--nl-green-soft:rgba(48,209,88,.18);--nl-indigo:#818cf8;--nl-indigo-soft:rgba(129,140,248,.2);
+  --nl-card:rgba(20,27,42,.42);--nl-card-strong:rgba(28,36,54,.86);--nl-rim:rgba(255,255,255,.14);--nl-row:rgba(255,255,255,.065);
+  --nl-divider:rgba(255,255,255,.085);--nl-seg:rgba(255,255,255,.075);--nl-seg-on:rgba(255,255,255,.17);--nl-input:rgba(255,255,255,.075);
+  --nl-spec:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.09);
+  --nl-shadow:0 28px 64px -14px rgba(0,0,0,.64),0 8px 24px rgba(0,0,0,.36);
+  --nl-row-shadow:0 8px 22px -6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14);
+  --nl-pill-shadow:0 4px 14px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.24);
+}
+.nsx-nl-root *{box-sizing:border-box}
+.nsx-nl-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin:4px 0 20px}
+.nsx-nl-title{display:flex;align-items:center;gap:10px;margin:0;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.025em;white-space:nowrap;color:var(--nl-ink)}
+.nsx-nl-pill{font-size:12px;font-weight:600;letter-spacing:0;line-height:1.5;border-radius:999px;padding:4px 10px;color:var(--nl-accent);background:var(--nl-accent-soft);font-variant-numeric:tabular-nums}
+.nsx-nl-pill.ok{color:var(--nl-green);background:var(--nl-green-soft)}
+.nsx-nl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.nsx-nl-btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;color:var(--nl-ink);background:var(--nl-card);border:.5px solid var(--nl-rim);border-radius:999px;box-shadow:0 2px 8px rgba(15,23,42,.05),var(--nl-spec);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);transition:transform .14s cubic-bezier(.22,1,.36,1),background-color .18s,color .18s,opacity .18s}
+.nsx-nl-btn svg{width:14px;height:14px;flex:none}
+.nsx-nl-btn:hover:not(:disabled){background:var(--nl-card-strong)}
+.nsx-nl-btn:active:not(:disabled){transform:scale(.97)}
+.nsx-nl-btn.on{color:var(--nl-accent);background:var(--nl-accent-soft);border-color:rgba(0,122,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.nsx-nl-fdot{width:8px;height:8px;border-radius:50%;background:var(--nl-sub)}
+.nsx-nl-btn.on .nsx-nl-fdot{background:var(--nl-accent)}
+.nsx-nl-btn.primary{padding:0 16px;font-weight:600;color:#fff;background:linear-gradient(180deg,rgba(0,122,255,.92),rgba(0,110,235,.98));border-color:rgba(255,255,255,.35);box-shadow:0 6px 18px -4px rgba(0,122,255,.42),inset 0 1px 0 rgba(255,255,255,.45)}
+.nsx-nl-btn.primary:hover:not(:disabled){background:linear-gradient(180deg,rgba(0,122,255,.86),rgba(0,110,235,.94));box-shadow:0 8px 22px -4px rgba(0,122,255,.52),inset 0 1px 0 rgba(255,255,255,.5)}
+.nsx-nl-btn:disabled{cursor:default}
+.nsx-nl-btn.primary:disabled{opacity:.42!important;box-shadow:none}
+.nsx-nl-btn:not(.primary):disabled{opacity:.5}
+.nsx-nl-card{position:relative;overflow:hidden;border-radius:26px;border:.5px solid var(--nl-rim);background-color:var(--nl-card);-webkit-backdrop-filter:blur(12px) saturate(180%) brightness(1.04);backdrop-filter:blur(12px) saturate(180%) brightness(1.04);box-shadow:var(--nl-shadow),var(--nl-spec),inset 0 0 0 1px rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.18)}
+.nsx-nl-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:.5px solid var(--nl-divider)}
+.nsx-nl-seg{position:relative;display:inline-grid;grid-template-columns:repeat(3,minmax(0,1fr));width:336px;max-width:100%;padding:3.5px;user-select:none;border-radius:999px;background:var(--nl-seg);box-shadow:inset 0 1px 2px rgba(15,23,42,.05)}
+.nsx-nl-seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;position:relative;z-index:1;min-width:0;padding:7px 14px;font:inherit;font-size:13.5px;font-weight:500;line-height:1.3;white-space:nowrap;cursor:pointer;color:var(--nl-ink2);background:transparent;border:0;border-radius:999px;transition:color .2s,background-color .25s,box-shadow .34s cubic-bezier(.32,.72,0,1)}
+.nsx-nl-seg button[aria-selected="true"]{color:var(--nl-ink);font-weight:600}
+.nsx-nl-ind{position:absolute;top:3.5px;bottom:3.5px;left:3.5px;width:calc((100% - 7px) / 3);border-radius:999px;background:var(--nl-seg-on);box-shadow:var(--nl-pill-shadow);pointer-events:none;transition:transform .34s cubic-bezier(.32,.72,0,1),background-color .25s}
+.nsx-nl-seg i{font-style:normal;min-width:16px;padding:0 5px;font-size:10.5px;font-weight:600;line-height:16px;text-align:center;color:#fff;background:var(--nl-red);border-radius:999px;font-variant-numeric:tabular-nums}
+.nsx-nl-seg button[aria-selected="true"] i{background:var(--nl-accent)}
+.nsx-nl-count{font-size:12.5px;color:var(--nl-sub);font-variant-numeric:tabular-nums}
+.nsx-nl-searchbar{padding:12px 20px 4px}
+.nsx-nl-search{display:block;width:100%;height:36px;padding:0 16px;font:inherit;font-size:13px;color:var(--nl-ink);background:var(--nl-input);border:.5px solid var(--nl-rim);border-radius:999px;box-shadow:inset 0 1px 2px rgba(15,23,42,.04);outline:none;transition:background-color .2s,border-color .2s,box-shadow .2s}
+.nsx-nl-search::placeholder{color:var(--nl-sub)}
+.nsx-nl-search:focus{border-color:var(--nl-accent);background:var(--nl-card-strong);box-shadow:0 0 0 3.5px var(--nl-accent-soft)}
+.nsx-nl-list{max-height:min(640px,calc(100vh - 220px));min-height:180px;overflow-y:auto;overscroll-behavior:contain;padding:8px 0;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.4) transparent}
+.nsx-nl-list::-webkit-scrollbar{width:6px}
+.nsx-nl-list::-webkit-scrollbar-thumb{background:rgba(148,163,184,.4);border-radius:999px}
+.nsx-nl-grp{padding:10px 20px 4px;font-size:11.5px;font-weight:600;letter-spacing:.03em;color:var(--nl-sub)}
+.nsx-nl-row{position:relative;display:flex;align-items:flex-start;gap:12px;margin:4px 10px;padding:14px 16px 14px 14px;border-radius:18px;border:.5px solid transparent;cursor:pointer;outline:none;transition:background-color .18s,border-color .18s,box-shadow .22s cubic-bezier(.22,1,.36,1),transform .16s cubic-bezier(.22,1,.36,1)}
+.nsx-nl-row:hover,.nsx-nl-row:focus-visible{background:var(--nl-row);border-color:var(--nl-rim);box-shadow:var(--nl-row-shadow)}
+.nsx-nl-row:active{transform:scale(.996)}
+.nsx-nl-row.sys{background:var(--nl-indigo-soft);border-color:rgba(88,86,214,.14)}
+.nsx-nl-row.sys:hover{background:var(--nl-row);border-color:var(--nl-rim)}
+.nsx-nl-lead{display:flex;align-items:center;flex:none}
+.nsx-nl-dot{flex:none;width:8px;height:8px;margin-right:10px;border-radius:50%;background:var(--nl-accent);box-shadow:0 0 8px var(--nl-accent-glow);transition:opacity .2s,transform .2s}
+.nsx-nl-dot.r{opacity:0;transform:scale(.5)}
+.nsx-nl-av{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:#fff;font-size:13px;font-weight:600;letter-spacing:-.01em;box-shadow:0 0 0 2px rgba(255,255,255,.5),0 1px 2px rgba(15,23,42,.12);user-select:none}
+:is(.dark,.dark-layout) .nsx-nl-av{box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.nsx-nl-av svg{width:20px;height:20px}
+.nsx-nl-main{flex:1;min-width:0}
+.nsx-nl-l1{display:flex;align-items:baseline;gap:8px;min-width:0}
+.nsx-nl-who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;font-weight:600;color:var(--nl-ink)}
+.nsx-nl-act{flex:none;font-size:12.5px;color:var(--nl-sub);white-space:nowrap}
+.nsx-nl-tag{flex:none;align-self:center;padding:1px 6px;font-size:10.5px;font-weight:600;border-radius:6px;color:var(--nl-indigo);background:var(--nl-indigo-soft)}
+.nsx-nl-agg{flex:none;align-self:center;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap;border-radius:999px;color:var(--nl-accent);background:var(--nl-accent-soft);font-variant-numeric:tabular-nums}
+.nsx-nl-time{flex:none;margin-left:auto;font-size:12px;color:var(--nl-sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+.nsx-nl-ttl{margin-top:3px;font-size:13.5px;line-height:1.45;color:var(--nl-ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.nsx-nl-row.unread .nsx-nl-ttl{color:var(--nl-ink);font-weight:500}
+.nsx-nl-link{padding:1px 6px;border-radius:6px;font-weight:500;color:var(--nl-accent)!important;background:var(--nl-accent-soft);text-decoration:none!important}
+.nsx-nl-link:hover{opacity:.8}
+.nsx-nl-q{flex:none;align-self:center;opacity:0;padding:4px 10px;font:inherit;font-size:11px;font-weight:500;color:var(--nl-ink2);background:var(--nl-seg);border:0;border-radius:999px;cursor:pointer;transition:opacity .18s}
+.nsx-nl-row:hover .nsx-nl-q,.nsx-nl-q:focus{opacity:1}
+@media (hover:none){.nsx-nl-q{display:none}}
+.nsx-nl-chev{flex:none;align-self:center;width:16px;height:16px;color:var(--nl-sub);opacity:.55;transition:transform .2s}
+.nsx-nl-stack{display:flex}
+.nsx-nl-stack .nsx-nl-av{width:32px;height:32px;margin-left:-10px;font-size:11px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+:is(.dark,.dark-layout) .nsx-nl-stack .nsx-nl-av{box-shadow:0 0 0 2px rgba(15,23,42,.85)}
+.nsx-nl-stack .nsx-nl-av:first-child{margin-left:0}
+.nsx-nl-kids{margin:2px 0 8px 40px}
+.nsx-nl-loading{display:grid;place-items:center;padding:72px 0}
+.nsx-nl-loading i{width:26px;height:26px;box-sizing:border-box;border-radius:50%;border:3px solid var(--nl-accent-soft);border-top-color:var(--nl-accent);animation:nsx-nl-spin .8s linear infinite}
+@keyframes nsx-nl-spin{to{transform:rotate(360deg)}}
+.nsx-nl-empty{padding:64px 24px;text-align:center}
+.nsx-nl-empty i{display:inline-grid;place-items:center;width:48px;height:48px;border-radius:16px;color:var(--nl-sub);background:var(--nl-seg)}
+.nsx-nl-empty i svg{width:24px;height:24px}
+.nsx-nl-empty b{display:block;margin-top:12px;font-size:15px;color:var(--nl-ink)}
+.nsx-nl-empty span{display:block;margin-top:4px;font-size:13px;color:var(--nl-sub)}
+.nsx-nl-toast{position:fixed;left:50%;bottom:24px;z-index:9999;display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:13px;font-weight:500;white-space:nowrap;color:#fff;background:rgba(15,23,42,.86);border:.5px solid rgba(255,255,255,.16);border-radius:999px;box-shadow:0 16px 40px rgba(0,0,0,.28);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);opacity:0;pointer-events:none;transform:translate(-50%,16px);transition:transform .32s cubic-bezier(.32,.72,0,1),opacity .22s}
+.nsx-nl-toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:640px){
+  .nsx-nl-title{font-size:26px}
+  .nsx-nl-head{align-items:flex-start}
+  .nsx-nl-bar{padding:12px 14px}
+  .nsx-nl-searchbar{padding:10px 14px 4px}
+  .nsx-nl-seg{width:100%}
+  .nsx-nl-seg button{padding:7px 8px}
+  .nsx-nl-row{margin:4px 6px;padding:12px}
+  .nsx-nl-kids{margin-left:20px}
+}
+.nsk-notification.nsx-nl-talk{border-color:transparent!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
+.nsk-notification.nsx-nl-talk>.app-switch{display:none!important}
+.nsk-notification.nsx-nl-talk>div:not(.nsx-nl-root):not(.app-switch){position:relative;overflow:hidden;border-radius:26px;border:.5px solid var(--nl-rim);background-color:var(--nl-card)!important;-webkit-backdrop-filter:blur(12px) saturate(180%) brightness(1.04);backdrop-filter:blur(12px) saturate(180%) brightness(1.04);box-shadow:var(--nl-shadow),var(--nl-spec),inset 0 0 0 1px rgba(255,255,255,.22)}
+.nsx-nl-talk>div>.app-switch{display:flex!important;align-items:center;gap:12px;height:auto!important;padding:12px 16px!important;background:transparent!important;border-bottom:.5px solid var(--nl-divider)}
+.nsx-nl-talk>div>.app-switch .app-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:14px!important;font-weight:400;color:var(--nl-sub)!important;background:transparent!important}
+.nsx-nl-talk>div>.app-switch .app-title b{margin:0 4px;font-size:16px;font-weight:600;color:var(--nl-ink)}
+.nsx-nl-talk>div>.app-switch>a{order:-1;flex:none;text-decoration:none!important}
+.nsx-nl-talk>div>.app-switch .btn{display:inline-flex;align-items:center;gap:4px;height:32px!important;padding:0 14px 0 10px!important;font:inherit;font-size:13px;font-weight:500;line-height:1;color:var(--nl-ink)!important;background:var(--nl-card-strong)!important;border:.5px solid var(--nl-rim)!important;border-radius:999px!important;box-shadow:0 2px 8px rgba(15,23,42,.06),var(--nl-spec);cursor:pointer}
+.nsx-nl-talk>div>.app-switch .btn::before{content:"";width:14px;height:14px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E") center/contain no-repeat}
+.nsx-nl-talk .message-wrapper{max-height:min(420px,calc(100vh - 400px));min-height:200px;padding:16px 18px 8px!important;background:transparent!important;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.4) transparent}
+.nsx-nl-talk .message-item{align-items:flex-start;gap:10px;margin:0 0 14px!important}
+.nsx-nl-talk .message-item .avatar{width:36px!important;height:36px!important;border-radius:50%!important;box-shadow:0 0 0 2px rgba(255,255,255,.6),0 1px 3px rgba(15,23,42,.15)}
+.nsx-nl-talk .message-item .avatar-blank{width:46px!important;flex:none}
+.nsx-nl-talk .content-column{min-width:0}
+.nsx-nl-talk .message-item .content{max-width:100%;margin:0!important;padding:10px 14px!important;font-size:14px;line-height:1.55;text-align:left;color:var(--nl-ink)!important;background:var(--nl-card-strong)!important;border:.5px solid var(--nl-rim);border-radius:18px 18px 18px 6px!important;box-shadow:0 4px 14px -6px rgba(15,23,42,.14),inset 0 1px 0 rgba(255,255,255,.9);overflow-wrap:anywhere}
+.nsx-nl-talk .message-item .content p{margin:0!important}
+.nsx-nl-talk .message-item .content p+p{margin-top:6px!important}
+.nsx-nl-talk .message-item .content a{padding:0 5px;border-radius:6px;font-weight:500;color:var(--nl-accent)!important;background:var(--nl-accent-soft);text-decoration:none!important}
+.nsx-nl-talk .content-column[style*="right"] .content{color:#fff!important;background:linear-gradient(180deg,#178aff,#006eeb)!important;border-color:rgba(255,255,255,.35);border-radius:18px 18px 6px 18px!important;box-shadow:0 6px 18px -6px rgba(0,122,255,.45),inset 0 1px 0 rgba(255,255,255,.4)}
+.nsx-nl-talk .content-column[style*="right"] .content a{color:#fff!important;background:rgba(255,255,255,.22)}
+.nsx-nl-talk .msg-time{margin-top:4px;font-size:11.5px!important;color:var(--nl-sub)!important;font-variant-numeric:tabular-nums}
+.nsx-nl-talk .msg-time .edit-content-btn{margin-left:6px;color:var(--nl-accent)!important}
+.nsx-nl-talk .message-input{padding:10px 14px 12px!important;background:transparent!important;border-top:.5px solid var(--nl-divider)}
+.nsx-nl-talk .message-input div.input-area{overflow:hidden;border:.5px solid var(--nl-rim)!important;border-radius:18px;background:var(--nl-input)!important;box-shadow:inset 0 1px 2px rgba(15,23,42,.04)}
+.nsx-nl-talk .message-input div.input-area:focus-within{border-color:var(--nl-accent)!important;background:var(--nl-card-strong)!important;box-shadow:0 0 0 3.5px var(--nl-accent-soft)}
+.nsx-nl-talk .mde-toolbar{padding:4px 8px!important;background:transparent!important;color:var(--nl-ink2)!important;border-bottom:.5px solid var(--nl-divider)!important}
+.nsx-nl-talk .mde-toolbar .toolbar-item{border-radius:8px}
+.nsx-nl-talk .mde-toolbar .toolbar-item:hover{background:var(--nl-seg)}
+.nsx-nl-talk .CodeMirror,.nsx-nl-talk .CodeMirror-gutters{background:transparent!important;color:var(--nl-ink)!important}
+.nsx-nl-talk .CodeMirror-gutters{border-right:.5px solid var(--nl-divider)!important}
+.nsx-nl-talk .message-input>div:last-child{height:auto!important;padding:10px 2px 0!important;align-items:center;gap:8px;font-size:13px;color:var(--nl-ink2)!important;background:transparent!important}
+.nsx-nl-talk .message-input>div:last-child .btn{height:36px;padding:0 20px!important;font:inherit;font-size:13px;font-weight:600;color:#fff!important;background:linear-gradient(180deg,#178aff,#006eeb)!important;border:.5px solid rgba(255,255,255,.35)!important;border-radius:999px!important;box-shadow:0 6px 18px -4px rgba(0,122,255,.42),inset 0 1px 0 rgba(255,255,255,.45);cursor:pointer}
+@media (max-width:640px){
+  .nsk-notification.nsx-nl-talk>div:not(.nsx-nl-root):not(.app-switch){border-radius:20px}
+  .nsx-nl-talk>div>.app-switch .app-title{padding-right:0}
+  .nsx-nl-talk .message-wrapper{max-height:calc(100vh - 360px);padding:12px 10px 4px!important}
+  .nsx-nl-talk .message-item .avatar-blank{width:20px!important}
+}
+.nsx-nl-talk .message-wrapper{width:auto!important;margin:0!important;box-shadow:none!important;border:0!important}
+.nsx-nl-talk .message-item .content{display:inline-block!important;width:auto!important;max-width:min(560px,100%)!important}
+.nsx-nl-talk .message-input textarea.input-area{display:block;box-sizing:border-box;width:100%!important;height:96px;padding:12px 16px!important;font:inherit;font-size:14px;line-height:1.55;color:var(--nl-ink)!important;background:var(--nl-input)!important;border:.5px solid var(--nl-rim)!important;border-radius:18px;outline:none;resize:vertical;box-shadow:inset 0 1px 2px rgba(15,23,42,.04)}
+.nsx-nl-talk .message-input textarea.input-area:focus{border-color:var(--nl-accent)!important;background:var(--nl-card-strong)!important;box-shadow:0 0 0 3.5px var(--nl-accent-soft)}
+.nsx-nl-talk .message-input>div:last-child>span{color:var(--nl-ink2)!important}
+:is(.dark,.dark-layout) .nsx-nl-talk .message-item .content{box-shadow:0 4px 14px -6px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.12)}
+:is(.dark,.dark-layout) .nsx-nl-talk .message-item .avatar{box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.nsx-nl-talk>div>.app-switch{flex-wrap:nowrap!important;gap:12px;padding:14px 20px!important}
+.nsx-nl-talk>div>.app-switch .app-title{position:static!important;width:auto!important;flex:1 1 auto!important;height:auto!important;padding:0!important;border:0!important;text-align:left!important;font-size:13px!important;line-height:1.3}
+.nsx-nl-talk>div>.app-switch .app-title b{margin:0 3px;font-size:16px}
+.nsx-nl-talk>div>.app-switch>a{position:relative;z-index:2;display:inline-flex}
+.nsx-nl-talk>div>.app-switch .btn{position:static!important;margin:0!important;width:34px;height:34px!important;padding:0!important;justify-content:center;font-size:0!important;border-radius:50%!important}
+.nsx-nl-talk>div>.app-switch .btn::before{width:16px;height:16px}
+.nsx-nl-talk .CodeMirror-gutters,.nsx-nl-talk .CodeMirror-gutter-wrapper{display:none!important}
+.nsx-nl-talk .CodeMirror-sizer{margin-left:0!important}
+.nsx-nl-talk .CodeMirror-lines{padding:10px 8px!important}
+.nsx-nl-talk .cm-wrapper{height:84px!important}
+.nsx-nl-talk .message-input{padding:12px 20px 14px!important}
+.nsx-nl-talk .message-input>div:last-child{padding:12px 0 0!important}
+.nsk-notification:is(.nsx-nl-on,.nsx-nl-talk),html.nsx-nl-pre .nsk-notification{width:min(950px,100%)!important;max-width:100%!important}
+`;
+
+    function startNoticeCenter() {
+        if (!location.pathname.startsWith('/notification')) return;
+        const html = document.documentElement;
+        // 第一时间注入样式并隐藏原生内容，避免先闪一下站点原样式
+        if (!document.getElementById('nsx-nl-style')) {
+            const style = document.createElement('style');
+            style.id = 'nsx-nl-style';
+            style.textContent = NSX_NOTICE_CSS;
+            (document.head || html).appendChild(style);
+        }
+        html.classList.add('nsx-nl-pre');
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const GRADS = [['#ffcc00', '#ff9500'], ['#38bdf8', '#007aff'], ['#ff453a', '#991b1b'], ['#818cf8', '#4f46e5'], ['#c084fc', '#7c3aed'],
+            ['#fb923c', '#ea580c'], ['#fb7185', '#e11d48'], ['#34d399', '#059669'], ['#f472b6', '#db2777'], ['#475569', '#1e293b']];
+        const gradOf = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const g = GRADS[h % GRADS.length]; return `linear-gradient(135deg,${g[0]},${g[1]})`; };
+        const initials = s => { const t = String(s || '?').trim(); return esc((/[一-龥]/.test(t[0]) ? t.slice(0, 1) : t.slice(0, 2)).toUpperCase()); };
+        const ICON = {
+            chev: '<svg class="nsx-nl-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>',
+            group: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>',
+            check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>',
+            bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+            done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
+        };
+        const TABS = { atMe: { path: 'at-me', label: '@我' }, reply: { path: 'reply-to-me', label: '回复主题' }, message: { path: 'message', label: '私信' } };
+        const st = { tab: 'atMe', unreadOnly: false, grouped: false, q: '', data: { atMe: null, reply: null, message: null }, open: {} };
+        const pageWin = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+        const meId = () => Number(pageWin.__config__?.user?.member_id) || null;
+        const pad = n => String(n).padStart(2, '0');
+        const dayKey = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+        const daysAgo = d => Math.round((dayKey(new Date()) - dayKey(d)) / 86400000);
+        const clock = d => `${d.getHours() < 12 ? '上午' : '下午'} ${d.getHours() % 12 || 12}:${pad(d.getMinutes())}`;
+        const fmtTime = (d, withDate) => (withDate && daysAgo(d) > 0 ? `${d.getMonth() + 1}/${d.getDate()} ` : '') + clock(d);
+        const dayName = d => { const n = daysAgo(d); return n === 0 ? '今天' : n === 1 ? '昨天' : `${d.getMonth() + 1}月${d.getDate()}日`; };
+        const sectionOf = (d, dayOnly) => {
+            if (dayOnly) return dayName(d);
+            const h = d.getHours();
+            return `${dayName(d)} · ${h < 5 ? '凌晨' : h < 12 ? '上午' : h < 18 ? '下午' : '晚间'}`;
+        };
+        const MD_LINK = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+        const norm = (x, tab) => ({
+            id: x.id, tab, user: x.commenter_name || '未知用户', title: x.title || '', postId: x.post_id,
+            href: `/post-${x.post_id}-${Math.ceil((x.floor_id || 1) / 10)}#${x.floor_id}`,
+            t: new Date(x.created_at), read: x.viewed === 1
+        });
+        const normMsg = x => {
+            const me = meId();
+            const mine = me != null && x.sender_id === me;
+            const pid = mine ? x.receiver_id : x.sender_id;
+            const user = (mine ? x.receiver_name : x.sender_name) || '未知用户';
+            const raw = String(x.content || '');
+            return {
+                id: pid, tab: 'message', user, sys: !mine && user === '系统通知',
+                title: raw.replace(MD_LINK, '$1'), raw,
+                href: `#/message?mode=talk&to=${pid}`, t: new Date(x.created_at), read: mine || x.viewed === 1
+            };
+        };
+        const richText = i => {
+            if (i.tab !== 'message') return esc(i.title);
+            const out = [];
+            let last = 0;
+            for (const m of i.raw.matchAll(MD_LINK)) {
+                out.push(esc(i.raw.slice(last, m.index)), `<a class="nsx-nl-link" href="${esc(m[2])}">${esc(m[1])}</a>`);
+                last = m.index + m[0].length;
+            }
+            out.push(esc(i.raw.slice(last)));
+            return out.join('');
+        };
+        const unreadOf = tab => (st.data[tab] || []).filter(i => !i.read).length;
+        const itemById = (id, kind) => (st.data[kind] || []).find(i => String(i.id) === String(id));
+        const visible = () => {
+            const q = st.q.trim().toLowerCase();
+            return (st.data[st.tab] || []).filter(i => (!st.unreadOnly || !i.read) &&
+                (!q || i.user.toLowerCase().includes(q) || i.title.toLowerCase().includes(q)));
+        };
+        const body = (tab, ids) => (tab === 'atMe' ? { atMe: ids } : { replys: ids });
+        const postMark = async (tab, query, payload) => {
+            try {
+                const r = await fetch(`/api/notification/${TABS[tab].path}/markViewed${query}`, {
+                    method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include',
+                    body: payload ? JSON.stringify(payload) : null
+                });
+                return !!(await r.json()).success;
+            } catch (err) { return false; }
+        };
+        const isTalk = () => location.hash.startsWith('#/message') && location.hash.includes('mode=talk');
+        const unhide = () => html.classList.remove('nsx-nl-pre');
+
+        const waitFor = (sel, timeout = 10000) => new Promise(res => {
+            const hit = document.querySelector(sel);
+            if (hit) return res(hit);
+            const mo = new MutationObserver(() => {
+                const el = document.querySelector(sel);
+                if (el) { mo.disconnect(); res(el); }
+            });
+            mo.observe(document.documentElement, { childList: true, subtree: true });
+            setTimeout(() => { mo.disconnect(); res(null); }, timeout);
+        });
+
+        waitFor('.nsk-notification').then(host => {
+            if (!host) { unhide(); return; }
+            const root = document.createElement('div');
+            root.className = 'nsx-nl-root';
+            root.innerHTML = `<div class="nsx-nl-head"><h1 class="nsx-nl-title">通知中心</h1><div class="nsx-nl-acts" data-slot="acts"></div></div>
+                <section class="nsx-nl-card" aria-label="通知列表">
+                  <div class="nsx-nl-bar"><div class="nsx-nl-seg" role="tablist" aria-label="通知分类" data-slot="tabs"></div><span class="nsx-nl-count" data-slot="count"></span></div>
+                  <div class="nsx-nl-searchbar"><input class="nsx-nl-search" type="search" placeholder="搜索用户名或内容（按 / 聚焦）" aria-label="搜索通知"></div>
+                  <div class="nsx-nl-list" data-slot="list" role="tabpanel"></div>
+                </section><div class="nsx-nl-toast" role="status" aria-live="polite"></div>`;
+            host.prepend(root);
+
+            const $ = s => root.querySelector(s);
+            const toast = msg => {
+                const el = $('.nsx-nl-toast');
+                el.textContent = msg;
+                el.classList.add('show');
+                clearTimeout(toast.t);
+                toast.t = setTimeout(() => el.classList.remove('show'), 2400);
+            };
+
+            const renderHead = () => {
+                const total = unreadOf('atMe') + unreadOf('reply') + unreadOf('message');
+                const loaded = Object.values(st.data).every(Boolean);
+                const pill = !loaded ? '' : total ? `<span class="nsx-nl-pill">${total} 条未读</span>` : '<span class="nsx-nl-pill ok">全部已读</span>';
+                $('.nsx-nl-title').innerHTML = `通知中心${pill}`;
+                const groupBtn = st.tab === 'message' ? '' :
+                    `<button type="button" class="nsx-nl-btn${st.grouped ? ' on' : ''}" data-act="group" aria-pressed="${st.grouped}">${ICON.group}<span>按主题聚合</span></button>`;
+                $('[data-slot="acts"]').innerHTML = `${groupBtn}
+                  <button type="button" class="nsx-nl-btn${st.unreadOnly ? ' on' : ''}" data-act="unread" aria-pressed="${st.unreadOnly}"><span class="nsx-nl-fdot"></span><span>仅看未读</span></button>
+                  <button type="button" class="nsx-nl-btn primary" data-act="all" ${unreadOf(st.tab) ? '' : 'disabled'}>${ICON.check}<span>全部标为已读</span></button>`;
+                const seg = $('[data-slot="tabs"]');
+                if (!seg.firstChild) {
+                    seg.innerHTML = '<span class="nsx-nl-ind" aria-hidden="true"></span>' + Object.keys(TABS).map(k => `<button type="button" role="tab" data-tab="${k}"><span>${TABS[k].label}</span><i hidden></i></button>`).join('');
+                }
+                Object.keys(TABS).forEach((k, idx) => {
+                    const b = seg.querySelector(`[data-tab="${k}"]`);
+                    const n = unreadOf(k);
+                    b.setAttribute('aria-selected', String(st.tab === k));
+                    b.lastChild.hidden = !n;
+                    b.lastChild.textContent = n || '';
+                    if (st.tab === k) seg.firstChild.style.transform = `translateX(${idx * 100}%)`;
+                });
+                $('[data-slot="count"]').textContent = st.data[st.tab] ? `共 ${visible().length} ${st.tab === 'message' ? '个对话' : '条'}` : '';
+            };
+
+            const avatar = i => i.sys
+                ? `<div class="nsx-nl-av" style="background:linear-gradient(135deg,#5856d6,#007aff)">${ICON.bell}</div>`
+                : `<div class="nsx-nl-av" style="background:${gradOf(i.user)}">${initials(i.user)}</div>`;
+
+            const rowHtml = i => {
+                const isMsg = i.tab === 'message';
+                const act = i.tab === 'atMe' ? '在帖子中@了我' : i.tab === 'reply' ? '回复了我的帖子' : '';
+                const quick = !isMsg && !i.read ? `<button type="button" class="nsx-nl-q" data-act="read" data-id="${i.id}" data-kind="${i.tab}">标已读</button>` : '';
+                return `
+                <div class="nsx-nl-row${i.read ? '' : ' unread'}${i.sys ? ' sys' : ''}" data-id="${i.id}" data-kind="${i.tab}" role="link" tabindex="0">
+                  <div class="nsx-nl-lead"><span class="nsx-nl-dot${i.read ? ' r' : ''}" aria-hidden="true"></span>${avatar(i)}</div>
+                  <div class="nsx-nl-main">
+                    <div class="nsx-nl-l1"><span class="nsx-nl-who">${esc(i.user)}</span>${i.sys ? '<span class="nsx-nl-tag">系统</span>' : ''}${act ? `<span class="nsx-nl-act">${act}</span>` : ''}<time class="nsx-nl-time" title="${esc(i.t.toLocaleString())}">${fmtTime(i.t, isMsg)}</time></div>
+                    <div class="nsx-nl-ttl">${richText(i)}</div>
+                  </div>
+                  ${quick}${ICON.chev}
+                </div>`;
+            };
+
+            const groupHtml = g => {
+                const key = `${st.tab}:${g.postId}`;
+                const open = !!st.open[key];
+                const users = [...new Set(g.items.map(i => i.user))];
+                const unr = g.items.filter(i => !i.read).length;
+                const avs = g.items.slice(0, 3).map(i => `<div class="nsx-nl-av" style="background:${gradOf(i.user)}">${initials(i.user)}</div>`).join('');
+                return `
+                  <div class="nsx-nl-row${unr ? ' unread' : ''}" data-group="${esc(key)}" role="button" tabindex="0" aria-expanded="${open}">
+                    <div class="nsx-nl-lead"><span class="nsx-nl-dot${unr ? '' : ' r'}" aria-hidden="true"></span><div class="nsx-nl-stack">${avs}</div></div>
+                    <div class="nsx-nl-main">
+                      <div class="nsx-nl-l1"><span class="nsx-nl-who">${esc(users.slice(0, 2).join('、'))}${users.length > 2 ? ` 等 ${users.length} 人` : ''}</span><span class="nsx-nl-agg">${g.items.length} 条${st.tab === 'atMe' ? '提及' : '回复'}${unr ? ` · ${unr} 未读` : ''}</span><time class="nsx-nl-time">${fmtTime(g.items[0].t)}</time></div>
+                      <div class="nsx-nl-ttl">${esc(g.items[0].title)}</div>
+                    </div>
+                    ${ICON.chev.replace('class="nsx-nl-chev"', `class="nsx-nl-chev" style="transform:rotate(${open ? 90 : 0}deg)"`)}
+                  </div>${open ? `<div class="nsx-nl-kids">${g.items.map(rowHtml).join('')}</div>` : ''}`;
+            };
+
+            const renderList = () => {
+                const list = $('[data-slot="list"]');
+                if (!st.data[st.tab]) { list.innerHTML = '<div class="nsx-nl-loading" role="status" aria-label="加载中"><i></i></div>'; return; }
+                const items = visible();
+                if (!items.length) {
+                    list.innerHTML = `<div class="nsx-nl-empty"><i>${ICON.done}</i><b>暂无符合条件的${st.tab === 'message' ? '私信' : '通知'}</b><span>这里干干净净，所有消息都处理完啦</span></div>`;
+                    return;
+                }
+                const dayOnly = st.tab === 'message';
+                let out = '', cur = null;
+                const head = t => { const sec = sectionOf(t, dayOnly); if (sec !== cur) { cur = sec; out += `<div class="nsx-nl-grp">${esc(sec)}</div>`; } };
+                if (st.grouped && st.tab !== 'message') {
+                    const map = new Map();
+                    items.forEach(i => { if (!map.has(i.postId)) map.set(i.postId, { postId: i.postId, items: [] }); map.get(i.postId).items.push(i); });
+                    [...map.values()].forEach(g => { head(g.items[0].t); out += g.items.length === 1 ? rowHtml(g.items[0]) : groupHtml(g); });
+                } else {
+                    items.forEach(i => { head(i.t); out += rowHtml(i); });
+                }
+                list.innerHTML = out;
+            };
+
+            const renderAll = () => { renderHead(); renderList(); };
+
+            // 路由：列表视图全部用新界面；点进具体私信会话时交给站点原页面
+            let lastHash = null;
+            const syncRoute = () => {
+                lastHash = location.hash;
+                if (isTalk()) {
+                    host.classList.remove('nsx-nl-on');
+                    host.classList.add('nsx-nl-talk');
+                    unhide();
+                    root.hidden = true;
+                    return;
+                }
+                root.hidden = false;
+                host.classList.remove('nsx-nl-talk');
+                host.classList.add('nsx-nl-on');
+                unhide();
+                const tab = location.hash.startsWith('#/reply') ? 'reply' : location.hash.startsWith('#/message') ? 'message' : 'atMe';
+                if (tab !== st.tab) $('[data-slot="list"]').scrollTop = 0;
+                st.tab = tab;
+                renderAll();
+            };
+            window.addEventListener('hashchange', syncRoute);
+            window.addEventListener('popstate', () => { if (location.hash !== lastHash) syncRoute(); });
+            // 站点路由用 pushState 切换（不触发 hashchange），借 Vue 重渲染时机补检路由；同时保证根节点仍在
+            // 站点私信组件 bug：Markdown 偏好为开时，组件创建 50ms 后调用 $refs.cme.codemirrorInstance.refresh()，
+            // 但列表模式下编辑器不存在 → 每次切到私信都报 TypeError。给实例的 cm() 加保护，编辑器不存在时返回空实现。
+            const guardSiteCm = () => {
+                try {
+                    const h = pageWin.document.querySelector('.nsk-notification');
+                    if (!h) return;
+                    for (const el of [h, ...h.children]) {
+                        const vm = (el.wrappedJSObject || el).__vue__;
+                        if (!vm || typeof vm.cm !== 'function' || vm.__nsxSafeCm) continue;
+                        const orig = vm.cm;
+                        const stub = { refresh() {}, setValue() {}, getValue() { return ''; }, focus() {} };
+                        const pageStub = typeof cloneInto === 'function' ? cloneInto(stub, pageWin, { cloneFunctions: true }) : stub;
+                        const safe = function () { return this.$refs.cme ? orig.call(this) : pageStub; };
+                        vm.cm = typeof exportFunction === 'function' ? exportFunction(safe, pageWin) : safe;
+                        vm.__nsxSafeCm = true;
+                    }
+                } catch (err) { /* 站点结构变化时忽略 */ }
+            };
+            guardSiteCm();
+            new MutationObserver(() => {
+                if (!root.isConnected) host.prepend(root);
+                guardSiteCm();
+                if (location.hash !== lastHash) syncRoute();
+            }).observe(host, { childList: true, subtree: true });
+
+            root.addEventListener('click', async e => {
+                if (e.target.closest('a.nsx-nl-link')) return;
+                const tabBtn = e.target.closest('[data-tab]');
+                if (tabBtn) {
+                    const k = tabBtn.dataset.tab;
+                    location.hash = k === 'message' ? '#/message?mode=list' : k === 'reply' ? '#/reply' : '#/atMe';
+                    return;
+                }
+                const act = e.target.closest('[data-act]');
+                if (act) {
+                    const a = act.dataset.act;
+                    if (a === 'group') { st.grouped = !st.grouped; renderAll(); return; }
+                    if (a === 'unread') { st.unreadOnly = !st.unreadOnly; renderAll(); return; }
+                    if (a === 'all') {
+                        if (await postMark(st.tab, '?all=true', null)) {
+                            (st.data[st.tab] || []).forEach(i => { i.read = true; });
+                            renderAll();
+                            toast('已将全部标为已读');
+                        } else toast('操作失败，请稍后重试');
+                        return;
+                    }
+                    if (a === 'read') {
+                        e.stopPropagation();
+                        const kind = act.dataset.kind;
+                        const item = itemById(act.dataset.id, kind);
+                        if (item && await postMark(kind, '', body(kind, [item.id]))) {
+                            item.read = true; renderAll(); toast('已标为已读');
+                        } else toast('操作失败，请稍后重试');
+                        return;
+                    }
+                }
+                const g = e.target.closest('[data-group]');
+                if (g) { st.open[g.dataset.group] = !st.open[g.dataset.group]; renderList(); return; }
+                const row = e.target.closest('[data-id]');
+                if (row) {
+                    const kind = row.dataset.kind;
+                    const item = itemById(row.dataset.id, kind);
+                    if (!item) return;
+                    if (kind === 'message') { location.hash = item.href; return; }
+                    if (!item.read) { item.read = true; postMark(kind, '', body(kind, [item.id])); }
+                    location.href = item.href;
+                }
+            });
+            root.addEventListener('keydown', e => {
+                if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="link"],[role="button"]')) {
+                    e.preventDefault(); e.target.click();
+                }
+            });
+            $('.nsx-nl-search').addEventListener('input', e => { st.q = e.target.value; renderAll(); });
+            document.addEventListener('keydown', e => {
+                if (root.hidden || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
+                if (e.key === '/' && !e.metaKey) { e.preventDefault(); $('.nsx-nl-search').focus(); }
+            }, true);
+
+            // 先用上次缓存的列表立即渲染（不等接口），接口返回后再静默刷新
+            const CACHE_KEY = 'nsx-nl-cache-v1';
+            const apply = ([a, r, m]) => {
+                st.data.atMe = a?.success && Array.isArray(a.data) ? a.data.map(x => norm(x, 'atMe')) : [];
+                st.data.reply = r?.success && Array.isArray(r.data) ? r.data.map(x => norm(x, 'reply')) : [];
+                st.data.message = m?.success && Array.isArray(m.msgArray) ? m.msgArray.map(normMsg) : [];
+            };
+            try {
+                const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+                if (cached && cached.me === meId() && Array.isArray(cached.v)) apply(cached.v);
+            } catch (err) { /* 缓存损坏时忽略 */ }
+            syncRoute();
+            const getJson = async url => { try { return await (await fetch(url, { credentials: 'include' })).json(); } catch (err) { return null; } };
+            Promise.all([
+                getJson('/api/notification/at-me/list'),
+                getJson('/api/notification/reply-to-me/list'),
+                getJson('/api/notification/message/list')
+            ]).then(res => {
+                apply(res);
+                if (res.every(x => x?.success)) {
+                    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ me: meId(), v: res })); } catch (err) { /* 存储已满时忽略 */ }
+                }
+                if (!root.hidden) renderAll();
+            });
+        });
+    }
+
     function start() {
+        startNoticeCenter();
         const isMobileClient = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.matchMedia?.("(hover: none) and (pointer: coarse)")?.matches;
         if (isMobileClient) document.documentElement.classList.add("nsx-mobile");
 
@@ -5511,7 +5991,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         addScript("nsx-hljs-onload", `(()=>{const r=()=>{if(window.hljs&&typeof hljs.highlightAll==="function")hljs.highlightAll()};document.readyState==="complete"?r():window.addEventListener("load",r,{once:true})})()`);
 
         // 加载模块
-        const mods = /* #__PURE__ */ Object.assign({ "./features/autoJump.js": __vite_glob_0_0, "./features/autoLoading.js": __vite_glob_0_1, "./features/callout.js": __vite_glob_0_5, "./features/codeHighlight.js": __vite_glob_0_6, "./features/commentShortcut.js": __vite_glob_0_7, "./features/darkMode.js": __vite_glob_0_8, "./features/history.js": __vite_glob_0_9, "./features/imageSlide.js": __vite_glob_0_10, "./features/instantPage.js": __vite_glob_0_11, "./features/levelTag.js": __vite_glob_0_12, "./features/menus.js": __vite_glob_0_13, "./features/quickComment.js": __vite_glob_0_14, "./features/aiComment.js": __vite_glob_0_15, "./features/signIn.js": __vite_glob_0_16, "./features/signinTips.js": __vite_glob_0_17, "./features/smoothScroll.js": __vite_glob_0_18, "./features/userCardExt.js": __vite_glob_0_19, "./features/visitedColor.js": __vite_glob_0_20, "./features/timeChinese.js": __vite_glob_0_21, "./features/emailNavLink.js": __vite_glob_0_22 });
+        const mods = /* #__PURE__ */ Object.assign({ "./features/autoJump.js": __vite_glob_0_0, "./features/autoLoading.js": __vite_glob_0_1, "./features/callout.js": __vite_glob_0_5, "./features/codeHighlight.js": __vite_glob_0_6, "./features/commentShortcut.js": __vite_glob_0_7, "./features/darkMode.js": __vite_glob_0_8, "./features/history.js": __vite_glob_0_9, "./features/imageSlide.js": __vite_glob_0_10, "./features/instantPage.js": __vite_glob_0_11, "./features/levelTag.js": __vite_glob_0_12, "./features/menus.js": __vite_glob_0_13, "./features/quickComment.js": __vite_glob_0_14, "./features/aiComment.js": __vite_glob_0_15, "./features/signIn.js": __vite_glob_0_16, "./features/signinTips.js": __vite_glob_0_17, "./features/smoothScroll.js": __vite_glob_0_18, "./features/visitedColor.js": __vite_glob_0_20, "./features/timeChinese.js": __vite_glob_0_21, "./features/emailNavLink.js": __vite_glob_0_22 });
         Object.values(mods).forEach(m => {
             const mod = m?.default;
             if (!mod) return;
