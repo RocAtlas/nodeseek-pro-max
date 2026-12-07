@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.22
+// @version      1.6.24
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5805,7 +5805,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
         const postMark = async (tab, query, payload) => {
             try {
                 const r = await fetch(`/api/notification/${TABS[tab].path}/markViewed${query}`, {
-                    method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include',
+                    method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include', keepalive: true,
                     body: payload ? JSON.stringify(payload) : null
                 });
                 return !!(await r.json()).success;
@@ -5838,6 +5838,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             host.prepend(root);
 
             const $ = s => root.querySelector(s);
+            let markCached = () => {};
             const toast = msg => {
                 const el = $('.nsx-nl-toast');
                 el.textContent = msg;
@@ -6025,6 +6026,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                     if (a === 'all') {
                         if (await postMark(st.tab, '?all=true', null)) {
                             (st.data[st.tab] || []).forEach(i => { i.read = true; });
+                            markCached(st.tab, null);
                             renderAll();
                             toast('已将全部标为已读');
                         } else toast('操作失败，请稍后重试');
@@ -6035,7 +6037,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                         const kind = act.dataset.kind;
                         const item = itemById(act.dataset.id, kind);
                         if (item && await postMark(kind, '', body(kind, [item.id]))) {
-                            item.read = true; renderAll(); toast('已标为已读');
+                            item.read = true; markCached(kind, [item.id]); renderAll(); toast('已标为已读');
                         } else toast('操作失败，请稍后重试');
                         return;
                     }
@@ -6048,7 +6050,14 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                     const item = itemById(row.dataset.id, kind);
                     if (!item) return;
                     if (kind === 'message') { location.hash = item.href; return; }
-                    if (!item.read) { item.read = true; postMark(kind, '', body(kind, [item.id])); }
+                    if (!item.read) {
+                        // 先标已读并更新界面与缓存，再跳转（最多等 800ms，keepalive 保证跳转后请求也能送达）
+                        item.read = true;
+                        markCached(kind, [item.id]);
+                        renderAll();
+                        const done = postMark(kind, '', body(kind, [item.id]));
+                        await Promise.race([done, new Promise(r => setTimeout(r, 800))]);
+                    }
                     location.href = item.href;
                 }
             });
@@ -6070,6 +6079,17 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 st.data.reply = r?.success && Array.isArray(r.data) ? r.data.map(x => norm(x, 'reply')) : [];
                 st.data.message = m?.success && Array.isArray(m.msgArray) ? m.msgArray.map(normMsg) : [];
             };
+            // 标已读后同步改写缓存，返回本页时不会先显示旧的未读状态
+            markCached = (tab, ids) => {
+                try {
+                    const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+                    const list = c?.v?.[tab === 'atMe' ? 0 : tab === 'reply' ? 1 : -1]?.data;
+                    if (!Array.isArray(list)) return;
+                    const set = ids && new Set(ids.map(String));
+                    list.forEach(x => { if (!set || set.has(String(x.id))) x.viewed = 1; });
+                    localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+                } catch (err) { /* 缓存不可用时忽略 */ }
+            };
             try {
                 const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
                 if (cached && cached.me === meId() && Array.isArray(cached.v)) apply(cached.v);
@@ -6090,16 +6110,17 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             }).finally(() => { loading = null; }));
             loadLists();
 
-            // 实时更新：每 5 秒查一次未读数（与旧版侧栏通知增强相同的机制：多标签页只由一个标签页轮询、
-            // 页面不可见时暂停、失败时退避），未读数有变化才重新拉取三个列表
+            // 实时更新：每 5 秒查一次未读数（多个通知中心标签页只由一个轮询、页面不可见时暂停、失败时退避），
+            // 未读数有变化才重新拉取三个列表
             let lastCounts = null;
             const onCounts = counts => {
                 const key = ['atMe', 'reply', 'message'].map(k => Number(counts?.[k]) || 0).join(',');
                 if (lastCounts !== null && key !== lastCounts) loadLists();
                 lastCounts = key;
             };
+            let bn = null;
             try {
-                const bn = new Broadcast('nsx_notify');
+                bn = new Broadcast('nsx_notify');
                 bn.on(m => { if (m?.data?.type === 'unreadCount' && m.data.counts) onCounts(m.data.counts); });
                 bn.task(async () => {
                     const r = await fetch('/api/notification/unread-count', { credentials: 'include' });
@@ -6108,14 +6129,14 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                     if (d?.success && d.unreadCount) return { type: 'unreadCount', counts: d.unreadCount, timestamp: Date.now() };
                     throw 0;
                 }, 5000);
-                // 切回本页时立即补拉一次，避免等满 5 秒
-                // 当前可见的标签页接管轮询（否则后台的新标签页会让前台页面收不到更新）
-                document.addEventListener('visibilitychange', () => {
-                    if (document.hidden) return;
-                    try { localStorage.setItem(bn.KEY, bn.myId); bn._up(); } catch (err) { /* 存储不可用时沿用原分配 */ }
-                    if (lastCounts !== null) loadLists();
-                });
             } catch (err) { /* 轮询不可用时仅保留首次加载 */ }
+            // 切回本页时由本页接管轮询并立即刷新；从帖子按返回键回来（往返缓存恢复）时也立即刷新，未读状态与服务器一致
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) return;
+                if (bn) { try { localStorage.setItem(bn.KEY, bn.myId); bn._up(); } catch (err) { /* 存储不可用时沿用原分配 */ } }
+                loadLists();
+            });
+            window.addEventListener('pageshow', e => { if (e.persisted) loadLists(); });
         });
     }
 
