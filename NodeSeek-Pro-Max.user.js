@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.15
+// @version      1.6.16
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5635,6 +5635,62 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 .nsx-nl-talk .message-input{padding:12px 20px 14px!important}
 .nsx-nl-talk .message-input>div:last-child{padding:12px 0 0!important}
 .nsk-notification:is(.nsx-nl-on,.nsx-nl-talk),html.nsx-nl-pre .nsk-notification{width:min(950px,100%)!important;max-width:100%!important}
+@media (max-width:640px){
+  .nsk-notification:is(.nsx-nl-on,.nsx-nl-talk),html.nsx-nl-pre .nsk-notification{box-sizing:border-box!important;width:auto!important;margin-left:8px!important;margin-right:8px!important}
+  .nsx-nl-root{padding:2px 0 24px}
+  .nsx-nl-head{gap:10px;margin:2px 2px 12px}
+  .nsx-nl-title{gap:8px;font-size:22px}
+  .nsx-nl-pill{padding:2px 8px;font-size:11px}
+  .nsx-nl-acts{gap:6px}
+  .nsx-nl-btn{gap:5px;height:30px;padding:0 11px;font-size:12px}
+  .nsx-nl-btn.primary{padding:0 12px}
+  .nsx-nl-btn svg{width:12px;height:12px}
+  .nsx-nl-fdot{width:6px;height:6px}
+  .nsx-nl-card{border-radius:20px}
+  .nsx-nl-bar{gap:8px;padding:10px 12px}
+  .nsx-nl-seg{padding:3px}
+  .nsx-nl-ind{top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 3)}
+  .nsx-nl-seg button{gap:4px;padding:5px 6px;font-size:12.5px}
+  .nsx-nl-seg i{min-width:14px;padding:0 4px;font-size:9.5px;line-height:14px}
+  .nsx-nl-count{font-size:11.5px}
+  .nsx-nl-searchbar{padding:8px 12px 2px}
+  .nsx-nl-search{height:32px;padding:0 14px;font-size:12.5px}
+  .nsx-nl-list{padding:4px 0}
+  .nsx-nl-grp{padding:8px 14px 2px;font-size:11px}
+  .nsx-nl-row{gap:10px;margin:2px 4px;padding:10px;border-radius:14px}
+  .nsx-nl-dot{width:6px;height:6px;margin-right:6px}
+  .nsx-nl-av{width:34px;height:34px;font-size:11.5px}
+  .nsx-nl-av svg{width:17px;height:17px}
+  .nsx-nl-stack .nsx-nl-av{width:28px;height:28px;margin-left:-9px;font-size:10px}
+  .nsx-nl-stack .nsx-nl-av:first-child{margin-left:0}
+  .nsx-nl-l1{gap:6px}
+  .nsx-nl-who{font-size:13.5px}
+  .nsx-nl-act{font-size:11.5px}
+  .nsx-nl-time{font-size:11px}
+  .nsx-nl-ttl{margin-top:2px;font-size:12.5px;line-height:1.45}
+  .nsx-nl-chev{width:14px;height:14px}
+  .nsx-nl-kids{margin:0 0 6px 14px}
+  .nsx-nl-empty{padding:44px 16px}
+  .nsx-nl-loading{padding:52px 0}
+  .nsx-nl-toast{bottom:16px;padding:8px 14px;font-size:12px}
+  .nsx-nl-talk>div>.app-switch{gap:10px;padding:10px 12px!important}
+  .nsx-nl-talk>div>.app-switch .app-title{font-size:12px!important}
+  .nsx-nl-talk>div>.app-switch .app-title b{font-size:14px}
+  .nsx-nl-talk>div>.app-switch .btn{width:30px;height:30px!important}
+  .nsx-nl-talk>div>.app-switch .btn::before{width:14px;height:14px}
+  .nsx-nl-talk .message-wrapper{min-height:160px;padding:10px 10px 4px!important}
+  .nsx-nl-talk .message-item{gap:8px;margin:0 0 10px!important}
+  .nsx-nl-talk .message-item .avatar{width:30px!important;height:30px!important}
+  .nsx-nl-talk .message-item .content{padding:8px 12px!important;font-size:13px;line-height:1.5;border-radius:16px 16px 16px 5px!important}
+  .nsx-nl-talk .content-column[style*="right"] .content{border-radius:16px 16px 5px 16px!important}
+  .nsx-nl-talk .msg-time{font-size:10.5px!important}
+  .nsx-nl-talk .message-input{padding:8px 10px 10px!important}
+  .nsx-nl-talk .message-input textarea.input-area{height:76px;padding:10px 12px!important;font-size:13px;border-radius:14px}
+  .nsx-nl-talk .message-input div.input-area{border-radius:14px}
+  .nsx-nl-talk .cm-wrapper{height:72px!important}
+  .nsx-nl-talk .message-input>div:last-child{padding-top:8px!important;font-size:12px}
+  .nsx-nl-talk .message-input>div:last-child .btn{height:30px;padding:0 16px!important;font-size:12px}
+}
 `;
 
     function startNoticeCenter() {
