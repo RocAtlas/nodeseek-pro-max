@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.5.89
+// @version      1.5.90
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -2202,6 +2202,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             const hue = (Math.atan2(b, a) * 180 / Math.PI + 360) % 360;
             badge.style.setProperty('--nsx-glass-hue', String(hue));
             badge.style.setProperty('--nsx-glass-hue-delta', String(hue - 293));
+            // 预合成的玻璃面：每个主题一张小图，取代原来每行 11 层 + 遮罩（滚动时逐帧合成很重）
+            const dayFace = glassFaceImage("day", tintColor), nightFace = glassFaceImage("night", tintColor);
+            if (dayFace) badge.style.setProperty("--nsx-glass-face-day", `url("${dayFace}")`);
+            if (nightFace) badge.style.setProperty("--nsx-glass-face-night", `url("${nightFace}")`);
             badge.appendChild(glassSurfaceTemplate.cloneNode(true));
         }
     }
@@ -2244,25 +2248,79 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     const glassFace = document.createElement("span");
     glassFace.className = "nsx-glass-face";
     glassSurfaceTemplate.appendChild(glassFace);
-    for (let row = 0; row < glassRows.length; row++) {
-        const layer = document.createElement("span");
-        layer.className = "nsx-glass-row";
-        glassFace.appendChild(layer);
-    }
 
-    const glassSurfaceCSS = Object.entries(glassColorGrids).map(([theme, grid]) => {
-        const day = theme === "day";
-        const selector = day ? ".nsx-glass-row" : ":is(.dark,.dark-layout) .nsx-glass-row";
-        const channels = day ? "min(1, calc(l + .018)) max(0, calc(c - .012))" : "l c";
-        return grid.map((colors, row) => {
-            const stops = colors.map((color, column) =>
-                `oklch(from ${color} ${channels} calc(h + var(--nsx-glass-hue-delta, 0))) ${glassColumns[column]}%`);
-            const fade = day && row
-                ? `mask-image:linear-gradient(to bottom,transparent ${glassRows[row-1]}%,black ${glassRows[row]}%);`
-                : "";
-            return `${selector}:nth-child(${row + 1}){background-image:linear-gradient(to right,${stops.join(",")});${fade}}`;
-        }).join("\n");
-    }).join("\n");
+    // 把每个主题的玻璃色预先合成为一张 101×50 的小图（与原 11 层 + 遮罩的叠加结果一致）。
+    const glassFaceCache = new Map();
+    function glassFaceImage(theme, tintHex) {
+        const key = theme + tintHex;
+        if (glassFaceCache.has(key)) return glassFaceCache.get(key);
+        let url = null;
+        try {
+            const toLinear = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+            const toGamma = c => c <= .0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - .055;
+            const rgbOf = hex => hex.slice(1).match(/../g).map(h => parseInt(h, 16) / 255);
+            const oklchOf = rgb => {
+                const [r, g, b] = rgb.map(toLinear);
+                const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b);
+                const m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b);
+                const s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+                const A = 1.9779984951 * l - 2.428592205 * m + .4505937099 * s;
+                const B = .0259040371 * l + .7827717662 * m - .808675766 * s;
+                return [.2104542553 * l + .7936177850 * m - .0040720468 * s, Math.hypot(A, B), (Math.atan2(B, A) * 180 / Math.PI + 360) % 360];
+            };
+            const rgbOfOklch = ([L, C, H]) => {
+                const a = C * Math.cos(H * Math.PI / 180), b = C * Math.sin(H * Math.PI / 180);
+                const l = (L + .3963377774 * a + .2158037573 * b) ** 3;
+                const m = (L - .1055613458 * a - .0638541728 * b) ** 3;
+                const s = (L - .0894841775 * a - 1.2914855480 * b) ** 3;
+                return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.7076147010 * s]
+                    .map(c => Math.min(1, Math.max(0, toGamma(c))));
+            };
+            const day = theme === "day";
+            const delta = oklchOf(rgbOf(tintHex))[2] - 293;
+            const grid = glassColorGrids[theme];
+            const rows = grid.length, cols = glassColumns.length;
+            // 每行每列的颜色（与 oklch(from ...) 调整一致）
+            const rowColor = grid.map(colors => colors.map(hex => {
+                const [L, C, H] = oklchOf(rgbOf(hex));
+                return rgbOfOklch([day ? Math.min(1, L + .018) : L, day ? Math.max(0, C - .012) : C, H + delta]);
+            }));
+            const face = rgbOf(day ? "#f0eafa" : "#35333a");
+            const page = day ? [1, 1, 1] : [30 / 255, 30 / 255, 30 / 255];
+            const W = 101, H = 50;
+            const canvas = document.createElement("canvas");
+            canvas.width = W; canvas.height = H;
+            const ctx = canvas.getContext("2d");
+            const img = ctx.createImageData(W, H);
+            for (let y = 0; y < H; y++) {
+                const yc = (y + .5) / H * 100;
+                const alpha = r => {
+                    if (!day || r === 0) return 1;
+                    return Math.min(1, Math.max(0, (yc - glassRows[r - 1]) / (glassRows[r] - glassRows[r - 1])));
+                };
+                for (let x = 0; x < W; x++) {
+                    let i = 0;
+                    while (i < cols - 2 && x > glassColumns[i + 1]) i++;
+                    const t = (x - glassColumns[i]) / (glassColumns[i + 1] - glassColumns[i]);
+                    let col = face;
+                    for (let r = 0; r < rows; r++) {
+                        const al = alpha(r);
+                        const c0 = rowColor[r][i], c1 = rowColor[r][i + 1];
+                        col = col.map((v, k) => v * (1 - al) + (c0[k] * (1 - t) + c1[k] * t) * al);
+                    }
+                    const o = (y * W + x) * 4;
+                    for (let k = 0; k < 3; k++) img.data[o + k] = Math.round(Math.min(1, Math.max(0, .96 * col[k] + .04 * page[k])) * 255);
+                    img.data[o + 3] = 255;
+                }
+            }
+            ctx.putImageData(img, 0, 0);
+            url = canvas.toDataURL("image/png");
+        } catch (error) {
+            url = null;
+        }
+        glassFaceCache.set(key, url);
+        return url;
+    }
 
     const profileBadgeCSS = `
         .nsx-user-info-display .nsx-lv-badge{border:0!important;outline:0!important;box-shadow:none!important;background-image:none;text-shadow:none!important;opacity:1}
@@ -2282,6 +2340,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                但列表里每个徽章都会变成合成层，滚动时逐帧重绘导致掉帧。 */
             contain:paint;
         }
+        .nsx-user-info-display .nsx-badge-lavender-glass .nsx-glass-face{opacity:1;background-color:transparent;background-image:var(--nsx-glass-face-day,none);background-size:100% 100%;background-repeat:no-repeat}
+        :is(.dark,.dark-layout) .nsx-user-info-display .nsx-badge-lavender-glass .nsx-glass-face{background-image:var(--nsx-glass-face-night,none)}
         :is(.dark,.dark-layout) .nsx-user-info-display .nsx-badge-lavender-glass{
             --nsx-glass-face-color:#35333a;
             color:#f6f3fa!important;
@@ -2304,7 +2364,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         :is(.dark,.dark-layout) .nsx-glass-surface::after{
             background:linear-gradient(170deg,#f4f0fa61, #e3dff036 27%, #dcd7eb26 67%, #f4effaa3);
         }
-        ${glassSurfaceCSS}
         .nsx-user-info-display .nsx-badge-tech{background:linear-gradient(110deg,#071b2d,#153c53)!important;color:#baf5ff!important}
     `;
 
