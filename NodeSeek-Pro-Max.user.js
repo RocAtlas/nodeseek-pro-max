@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.5.87
+// @version      1.5.88
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -400,12 +400,12 @@
             addStyle('nsx-mobile-tools-style', `
                 #nsx-icon-group>#nsx-mobile-tools-button{display:none;border:0;background:transparent;color:inherit;padding:0;cursor:pointer}
                 html.nsx-mobile #nsx-icon-group{display:flex;align-items:center;align-self:stretch;height:auto!important;gap:0!important;border-left:0!important;margin:0!important;padding:0!important}
-                html.nsx-mobile #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;align-self:stretch;box-sizing:border-box;width:var(--nsx-head-cell,38px);min-width:var(--nsx-head-cell,38px);flex:0 0 var(--nsx-head-cell,38px);height:auto;min-height:0;margin:0;border-inline-start:var(--nsx-head-divider,1px solid rgba(128,128,128,.18))}
+                html.nsx-mobile #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;align-self:stretch;box-sizing:border-box;width:var(--nsx-head-cell,30px);min-width:var(--nsx-head-cell,30px);flex:0 0 var(--nsx-head-cell,30px);height:auto;min-height:0;margin:0;border-inline-start:var(--nsx-head-divider,1px solid rgba(128,128,128,.18))}
                 html.nsx-mobile:is(.dark,.dark-layout) #nsx-icon-group>#nsx-mobile-tools-button{border-inline-start:var(--nsx-head-divider,1px solid rgba(255,255,255,.14))}
                 html.nsx-mobile #nsx-icon-group>:is(.filter-dropdown-on,.relation-dropdown-on,.history-dropdown-on){display:none!important}
                 @media(max-width:640px){
                     #nsx-icon-group{display:flex;align-items:center;align-self:stretch;height:auto!important;gap:0!important;border-left:0!important;margin:0!important;padding:0!important}
-                    #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;align-self:stretch;box-sizing:border-box;width:var(--nsx-head-cell,38px);min-width:var(--nsx-head-cell,38px);flex:0 0 var(--nsx-head-cell,38px);height:auto;min-height:0;margin:0;border-inline-start:var(--nsx-head-divider,1px solid rgba(128,128,128,.18))}
+                    #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;align-self:stretch;box-sizing:border-box;width:var(--nsx-head-cell,30px);min-width:var(--nsx-head-cell,30px);flex:0 0 var(--nsx-head-cell,30px);height:auto;min-height:0;margin:0;border-inline-start:var(--nsx-head-divider,1px solid rgba(128,128,128,.18))}
                     :is(.dark,.dark-layout) #nsx-icon-group>#nsx-mobile-tools-button{border-inline-start:var(--nsx-head-divider,1px solid rgba(255,255,255,.14))}
                     html #nsx-icon-group>:is(.filter-dropdown-on,.relation-dropdown-on,.history-dropdown-on){display:none!important}
                 }
@@ -2601,11 +2601,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             .nsx-desktop-config #nsx-config-menu{padding:7px}
         }
         html.nsx-mobile #nsk-head #nsx-desktop-settings:where(:not(.nsx-settings-in-nav)){
-            /* 与右侧「工具」按钮同尺寸：38px 宽、撑满顶栏高度、左侧分隔竖线；
+            /* 与右侧「工具」按钮同尺寸：30px 宽（v1.5.87 收窄）、撑满顶栏高度、左侧分隔竖线；
                图标 20px，由 viewBox 在内容区里上下左右居中 */
-            display:block;box-sizing:border-box;inline-size:var(--nsx-head-cell,38px);min-inline-size:var(--nsx-head-cell,38px);
+            display:block;box-sizing:border-box;inline-size:var(--nsx-head-cell,30px);min-inline-size:var(--nsx-head-cell,30px);
             block-size:auto;height:auto;min-height:0;
-            flex:0 0 var(--nsx-head-cell,38px);align-self:stretch;padding:0 max(0px,calc((var(--nsx-head-cell,38px) - 20px) / 2));margin:0;
+            flex:0 0 var(--nsx-head-cell,30px);align-self:stretch;padding:0 max(0px,calc((var(--nsx-head-cell,30px) - 20px) / 2));margin:0;
             border-inline-start:var(--nsx-head-divider,1px solid rgba(128,128,128,.18));
             animation:none;color:var(--nsx-settings-lit);
         }
