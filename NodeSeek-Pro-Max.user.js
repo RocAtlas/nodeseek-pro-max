@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.5.84
+// @version      1.5.86
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -399,14 +399,14 @@
 
             addStyle('nsx-mobile-tools-style', `
                 #nsx-icon-group>#nsx-mobile-tools-button{display:none;border:0;background:transparent;color:inherit;padding:0;cursor:pointer}
-                html.nsx-mobile #nsx-icon-group{display:flex;align-items:center;gap:0;margin:0;padding:0}
-                html.nsx-mobile #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;box-sizing:border-box;width:38px;min-width:38px;flex:0 0 38px;height:40px;margin:0;border-inline-start:1px solid rgba(128,128,128,.18)}
-                html.nsx-mobile:is(.dark,.dark-layout) #nsx-icon-group>#nsx-mobile-tools-button{border-inline-start-color:rgba(255,255,255,.14)}
+                html.nsx-mobile #nsx-icon-group{display:flex;align-items:center;align-self:stretch;height:auto!important;gap:0!important;border-left:0!important;margin:0!important;padding:0!important}
+                html.nsx-mobile #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;align-self:stretch;box-sizing:border-box;width:var(--nsx-head-cell,38px);min-width:var(--nsx-head-cell,38px);flex:0 0 var(--nsx-head-cell,38px);height:auto;min-height:0;margin:0;border-inline-start:var(--nsx-head-divider,1px solid rgba(128,128,128,.18))}
+                html.nsx-mobile:is(.dark,.dark-layout) #nsx-icon-group>#nsx-mobile-tools-button{border-inline-start:var(--nsx-head-divider,1px solid rgba(255,255,255,.14))}
                 html.nsx-mobile #nsx-icon-group>:is(.filter-dropdown-on,.relation-dropdown-on,.history-dropdown-on){display:none!important}
                 @media(max-width:640px){
-                    #nsx-icon-group{display:flex;align-items:center;gap:0;margin:0;padding:0}
-                    #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;box-sizing:border-box;width:38px;min-width:38px;flex:0 0 38px;height:40px;margin:0;border-inline-start:1px solid rgba(128,128,128,.18)}
-                    :is(.dark,.dark-layout) #nsx-icon-group>#nsx-mobile-tools-button{border-inline-start-color:rgba(255,255,255,.14)}
+                    #nsx-icon-group{display:flex;align-items:center;align-self:stretch;height:auto!important;gap:0!important;border-left:0!important;margin:0!important;padding:0!important}
+                    #nsx-icon-group>#nsx-mobile-tools-button{display:grid!important;place-items:center;align-self:stretch;box-sizing:border-box;width:var(--nsx-head-cell,38px);min-width:var(--nsx-head-cell,38px);flex:0 0 var(--nsx-head-cell,38px);height:auto;min-height:0;margin:0;border-inline-start:var(--nsx-head-divider,1px solid rgba(128,128,128,.18))}
+                    :is(.dark,.dark-layout) #nsx-icon-group>#nsx-mobile-tools-button{border-inline-start:var(--nsx-head-divider,1px solid rgba(255,255,255,.14))}
                     html #nsx-icon-group>:is(.filter-dropdown-on,.relation-dropdown-on,.history-dropdown-on){display:none!important}
                 }
                 #nsx-mobile-tools{position:fixed;inset-inline:8px;z-index:99999;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;background:#fff;border:1px solid #e4e4e4;border-radius:12px;box-shadow:0 12px 28px #0002}
@@ -2269,7 +2269,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         .nsx-user-info-display .nsx-lv-badge::before,.nsx-user-info-display .nsx-lv-badge::after{display:none!important}
         .nsx-user-info-display .nsx-badge-text{background:transparent!important;color:inherit!important;padding:0!important;border-radius:0}
         .nsx-user-info-display .nsx-badge-ios{background:#f5f5f7!important;color:#253144!important}
-        .nsx-user-info-display .nsx-badge-liquid{background:linear-gradient(115deg,rgba(255,255,255,.18),rgba(255,255,255,0)),var(--nsx-score-gradient)!important;color:#fff!important;backdrop-filter:blur(8px) saturate(140%);-webkit-backdrop-filter:blur(8px) saturate(140%)}
+        .nsx-user-info-display .nsx-badge-liquid{background:linear-gradient(115deg,rgba(255,255,255,.18),rgba(255,255,255,0)),var(--nsx-score-gradient)!important;color:#fff!important}
         .nsx-user-info-display .nsx-badge-lavender-glass{
             --nsx-glass-face-color:#f0eafa;
             display:inline-block;
@@ -2278,8 +2278,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             background:#ffffff08!important;
             color:#302443!important;
             color:oklch(.29 .10 var(--nsx-glass-hue))!important;
-            -webkit-backdrop-filter:blur(1.4px) saturate(115%);
-            backdrop-filter:blur(1.4px) saturate(115%);
+            /* 不使用 backdrop-filter：徽章表面 96% 不透明，模糊几乎不可见，
+               但列表里每个徽章都会变成合成层，滚动时逐帧重绘导致掉帧。 */
+            contain:paint;
         }
         :is(.dark,.dark-layout) .nsx-user-info-display .nsx-badge-lavender-glass{
             --nsx-glass-face-color:#35333a;
@@ -2600,9 +2601,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             .nsx-desktop-config #nsx-config-menu{padding:7px}
         }
         html.nsx-mobile #nsk-head #nsx-desktop-settings:where(:not(.nsx-settings-in-nav)){
-            display:block;box-sizing:border-box;inline-size:38px;block-size:40px;
-            flex:0 0 38px;align-self:center;padding:9px;margin:0;
+            /* 与右侧「工具」按钮同尺寸：38px 宽、撑满顶栏高度、左侧分隔竖线；
+               图标 20px，由 viewBox 在内容区里上下左右居中 */
+            display:block;box-sizing:border-box;inline-size:var(--nsx-head-cell,38px);min-inline-size:var(--nsx-head-cell,38px);
+            block-size:auto;height:auto;min-height:0;
+            flex:0 0 var(--nsx-head-cell,38px);align-self:stretch;padding:0 max(0px,calc((var(--nsx-head-cell,38px) - 20px) / 2));margin:0;
+            border-inline-start:var(--nsx-head-divider,1px solid rgba(128,128,128,.18));
             animation:none;color:var(--nsx-settings-lit);
+        }
+        html.nsx-mobile:is(.dark,.dark-layout) #nsk-head #nsx-desktop-settings:where(:not(.nsx-settings-in-nav)),
+        html.nsx-mobile .dark-layout #nsk-head #nsx-desktop-settings:where(:not(.nsx-settings-in-nav)){
+            border-inline-start:var(--nsx-head-divider,1px solid rgba(255,255,255,.14));
         }
         html.nsx-mobile #nsx-desktop-settings.nsx-settings-in-nav{
             display:inline-block;box-sizing:content-box;width:20px;height:20px;
@@ -2674,11 +2683,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         const buttons = [...menu.querySelectorAll(".nsx-settings-nav")];
         const sections = [...content.querySelectorAll(".nsx-settings-group")].map(section => {
             const heading = section.querySelector(".nsx-settings-heading");
+            // 搜索用的文字索引第一次搜索时才建立，不占用打开弹窗的时间
             const cards = [...section.querySelectorAll(".nsx-config-card")].map(card => ({
                 node: card,
-                terms: [heading.textContent, card.dataset.nsxSearch, ...[...card.querySelectorAll(
-                    ".layui-card-header, .layui-form-label, input[type='radio'][title], option, [data-nsx-action], .nsx-manage-floor-replies"
-                )].map(node => node.getAttribute("title") || node.textContent)].join(" ").toLowerCase()
+                _terms: null,
+                get terms() {
+                    return this._terms ??= [heading.textContent, card.dataset.nsxSearch, ...[...card.querySelectorAll(
+                        ".layui-card-header, .layui-form-label, input[type='radio'][title], option, [data-nsx-action], .nsx-manage-floor-replies"
+                    )].map(node => node.getAttribute("title") || node.textContent)].join(" ").toLowerCase();
+                }
             }));
             return { node: section, heading, cards };
         });
@@ -2717,12 +2730,22 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             empty.hidden = !words.length || found;
             content.scrollTop = 0;
         };
+        // 分类栏可横向滚动时，把点中的分类滑到中间
+        const centerTab = button => {
+            if (menu.scrollWidth <= menu.clientWidth + 1) return;
+            const menuRect = menu.getBoundingClientRect();
+            const rect = button.getBoundingClientRect();
+            const left = menu.scrollLeft + (rect.left - menuRect.left) - (menu.clientWidth - rect.width) / 2;
+            const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+            menu.scrollTo({ left: Math.max(0, left), behavior: reduce ? "auto" : "smooth" });
+        };
         menu.addEventListener("click", event => {
             const button = event.target.closest(".nsx-settings-nav");
             if (!button) return;
             selected = button.dataset.nsxGroup;
             search.value = "";
             show();
+            centerTab(button);
         });
         search.addEventListener("input", show);
         root.setAttribute("role", "dialog");
@@ -3145,16 +3168,39 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                     },
                     success: ly => {
                         const r = ly?.[0] || ly;
+                        // 打开动画（约 0.3 秒）期间只做首屏必需的工作；看不见的部分等动画结束、
+                        // 浏览器空闲时再做，避免弹窗在动画中途被长任务卡住而掉帧。
+                        const afterOpen = fn => setTimeout(() => {
+                            const run = () => { if (r?.isConnected) fn(); };
+                            if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 400 });
+                            else run();
+                        }, 320);
+                        // 先把关闭的卡片禁用，再统一渲染一次表单；
+                        // 原来是先渲染全部、再对每张关闭的卡片各自重新渲染一次。
+                        const setCardFieldsDisabled = (card, on) => {
+                            card?.querySelectorAll(".layui-card-body input,.layui-card-body select,.layui-card-body textarea").forEach(el => {
+                                const field = el.closest(".layui-form-item");
+                                if (field?.hasAttribute("data-nsx-independent")) return;
+                                el.disabled = !on;
+                                field?.classList.toggle("layui-disabled", !on);
+                            });
+                        };
+                        r?.querySelectorAll?.(".header-checkbox input").forEach(cb => {
+                            if (!cb.checked) setCardFieldsDisabled(cb.closest(".nsx-config-card"), false);
+                        });
                         try { window.layui.form?.render(); } catch { }
                         const badgeSelects = [...(r?.querySelectorAll?.("select[data-nsx-badge-samples]") || [])];
                         const refreshBadgeSamples = () => badgeSelects.forEach(renderBadgeStyleSamples);
-                        refreshBadgeSamples();
-                        badgeSampleObserver = new MutationObserver(refreshBadgeSamples);
-                        badgeSelects.forEach(select => {
-                            badgeSampleObserver.observe(select.parentElement, {
-                                childList: true, subtree: true, attributes: true, attributeFilter: ["class"]
+                        // 下拉框里的样式预览只有展开时才看得到，动画结束后再生成
+                        afterOpen(() => {
+                            refreshBadgeSamples();
+                            badgeSampleObserver = new MutationObserver(refreshBadgeSamples);
+                            badgeSelects.forEach(select => {
+                                badgeSampleObserver.observe(select.parentElement, {
+                                    childList: true, subtree: true, attributes: true, attributeFilter: ["class"]
+                                });
+                                select.addEventListener("change", refreshBadgeSamples);
                             });
-                            select.addEventListener("change", refreshBadgeSamples);
                         });
                         bindBackupTools(r);
                         const history = r?.querySelector('[data-nsx-action="历史更新"]');
@@ -3221,23 +3267,19 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                         bindSettingsDialog(r, content, menu);
                         // 主开关联动
                         const toggleCard = (card, on) => {
-                            card.querySelectorAll(".layui-card-body input,.layui-card-body select,.layui-card-body textarea").forEach(el => {
-                                const field = el.closest(".layui-form-item");
-                                if (field?.hasAttribute("data-nsx-independent")) return;
-                                el.disabled = !on;
-                                field?.classList.toggle("layui-disabled", !on);
-                            });
+                            setCardFieldsDisabled(card, on);
                             window.layui.form?.render(null, card.getAttribute("lay-filter"));
                         };
-                        // 初始 + 监听
-                        r?.querySelectorAll?.(".header-checkbox input").forEach(cb => !cb.checked && toggleCard(cb.closest(".nsx-config-card"), false));
+                        // 初始禁用状态已在渲染前设置好，这里只监听切换
                         r.addEventListener("change", event => {
                             const input = event.target;
                             if (input.matches(".header-checkbox .nsx-settings-switch")) {
                                 toggleCard(input.closest(".nsx-config-card"), input.checked);
                             }
                         });
-                        window.layui.use("colorpicker", () => {
+                        // 取色器在动画结束后再初始化（输入框里的颜色值首屏就在，不受影响）
+                        afterOpen(() => window.layui.use("colorpicker", () => {
+                            if (!r?.isConnected) return;
                             const cp = window.layui.colorpicker;
                             r?.querySelectorAll?.("[data-color-path]").forEach(wrap => {
                                 const path = wrap.getAttribute("data-color-inp");
@@ -3258,7 +3300,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                                     cancel: setBg
                                 });
                             });
-                        });
+                        }));
                     },
                     yes: async (idx, ly) => {
                         const r = ly?.[0] || ly, sc = r?.querySelector ? r : document;
@@ -3322,21 +3364,57 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             trigger.addEventListener("keydown", event => {
                 if (event.key === "Enter" || event.key === " ") openSettings(event);
             });
+            // 让脚本的顶栏按钮与网站自带按钮（左边的「+」等）同宽、同样的分隔竖线
+            const syncHeadCell = group => {
+                let cell = group.previousElementSibling;
+                while (cell && cell.getBoundingClientRect().width === 0) cell = cell.previousElementSibling;
+                if (!cell) return;
+                const width = Math.round(cell.getBoundingClientRect().width);
+                if (width >= 24 && width <= 56) {
+                    const value = `${width}px`;
+                    if (group.style.getPropertyValue("--nsx-head-cell") !== value) group.style.setProperty("--nsx-head-cell", value);
+                }
+                const cs = getComputedStyle(cell);
+                if (parseFloat(cs.borderLeftWidth) > 0 && cs.borderLeftStyle !== "none") {
+                    const value = `${cs.borderLeftWidth} ${cs.borderLeftStyle} ${cs.borderLeftColor}`;
+                    if (group.style.getPropertyValue("--nsx-head-divider") !== value) group.style.setProperty("--nsx-head-divider", value);
+                }
+            };
+            if (mobileClient) {
+                const resync = debounce(() => {
+                    const group = document.getElementById("nsx-icon-group");
+                    if (group) syncHeadCell(group);
+                }, 150);
+                window.addEventListener("resize", resync, { passive: true });
+                // 切换深色/浅色模式时竖线颜色会变，跟着重新同步
+                const themeObserver = new MutationObserver(resync);
+                themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+                if (document.body) themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+            }
             const mount = () => {
                 const theme = document.querySelector("#nsk-head .color-theme-switcher");
                 if (mobileClient) {
+                    // 移动端：放进顶栏图标组，紧挨在「工具」按钮（三横线）左边
+                    const group = ensureIconGroup();
+                    if (group) {
+                        syncHeadCell(group);
+                        trigger.classList.remove("nsx-settings-in-nav");
+                        const tools = group.querySelector(":scope > #nsx-mobile-tools-button");
+                        if (tools) {
+                            if (trigger.nextElementSibling !== tools) tools.before(trigger);
+                        } else if (trigger.parentElement !== group) {
+                            group.append(trigger);
+                        }
+                        return;
+                    }
+                    // 找不到顶栏时退回到分类导航末尾
                     const categoryAnchor = Array.from(document.querySelectorAll("header a")).find(
                         link => ["DF", "DeepFlood"].includes(link.textContent.trim())
                     );
                     const nav = categoryAnchor?.parentElement ||
                         document.querySelector("header .nav-links, #nsk-head .header-nav, header nav");
                     trigger.classList.toggle("nsx-settings-in-nav", Boolean(nav));
-                    if (nav) {
-                        if (nav.lastElementChild !== trigger) nav.append(trigger);
-                    } else {
-                        const group = ensureIconGroup();
-                        if (group && trigger.parentElement !== group) group.append(trigger);
-                    }
+                    if (nav && nav.lastElementChild !== trigger) nav.append(trigger);
                     return;
                 }
                 const themeIcon = theme?.querySelector(":scope > svg:not(#nsx-desktop-settings)");
@@ -4884,10 +4962,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         watch(sel, fn, opts = {}) {
             this.listeners.push({ sel, fn, opts });
             if (!this.mo) {
-                this.mo = new MutationObserver(debounce((muts) => {
-                    if (!muts?.some(m => m.addedNodes?.length)) return;
-                    this._run();
-                }, 50));
+                // 脚本自己插入的徽章/标记不需要再触发全页扫描；否则滚动时每加载一个
+                // 用户徽章，所有模块都会把整页帖子重新处理一遍。
+                const ownNode = n => {
+                    const el = n.nodeType === 1 ? n : n.parentElement;
+                    return !!el?.closest?.('.nsx-user-info-display, .nsx-profile-retry, .nsx-blacklist-badge, .nsx-friend-badge, .nsx-category-assessment');
+                };
+                const schedule = debounce(() => this._run(), 50);
+                this.mo = new MutationObserver(muts => {
+                    for (const m of muts) for (const n of m.addedNodes) {
+                        if (!ownNode(n)) { schedule(); return; }
+                    }
+                });
                 this.mo.observe(document.body, { childList: true, subtree: true });
             }
         }
