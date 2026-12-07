@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.18
+// @version      1.6.19
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5655,7 +5655,9 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   .nsk-notification.nsx-nl-talk>div:not(.nsx-nl-root):not(.app-switch){position:fixed!important;z-index:2;left:var(--nl-talk-l,8px);width:var(--nl-talk-w,calc(100vw - 16px))!important;top:var(--nl-talk-top,64px);height:var(--nl-talk-h,calc(100dvh - 74px));display:flex;flex-direction:column;-webkit-backdrop-filter:none;backdrop-filter:none}
   html.nsx-nl-lock{overflow:hidden!important;overscroll-behavior:none}
   .nsx-nl-card,.nsx-nl-btn{-webkit-backdrop-filter:none;backdrop-filter:none}
-  .nsx-nl-list{max-height:none;min-height:0;overflow:visible;overscroll-behavior:auto}
+  .nsx-nl-card{display:flex;flex-direction:column;height:var(--nl-list-h,calc(100dvh - 200px))}
+  .nsx-nl-bar,.nsx-nl-searchbar{flex:none}
+  .nsx-nl-list{flex:1 1 auto;max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain}
   .nsx-nl-row{transition:none}
   .nsx-nl-talk>div>.app-switch,.nsx-nl-talk .message-input{flex:none}
   .nsx-nl-talk .message-wrapper{flex:1 1 auto;max-height:none!important;min-height:0!important}
@@ -5932,15 +5934,21 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             window.addEventListener('scroll', () => {
                 if (window.scrollY && mqMobile.matches && html.classList.contains('nsx-nl-lock')) window.scrollTo({ top: 0, behavior: "instant" });
             }, { passive: true });
+            // 移动端列表同理：标题/按钮/分段留在顶部，卡片高度撑到屏幕底部 10px，只有列表在卡片内滚动
             const fitTalk = () => {
                 const talk = host.classList.contains('nsx-nl-talk');
-                html.classList.toggle('nsx-nl-lock', talk);
-                if (!talk) return;
+                html.classList.toggle('nsx-nl-lock', talk || host.classList.contains('nsx-nl-on'));
                 if (!mqMobile.matches) return;
                 if (window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
+                const vv = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+                if (!talk) {
+                    const card = root.querySelector('.nsx-nl-card');
+                    if (card) host.style.setProperty('--nl-list-h', Math.max(240, Math.round(vv - card.getBoundingClientRect().top - window.scrollY - 10)) + 'px');
+                    return;
+                }
                 const hr = host.getBoundingClientRect();
                 const top = Math.max(0, Math.round(hr.top + window.scrollY)) + 2;
-                const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+                const vh = vv;
                 host.style.setProperty('--nl-talk-top', top + 'px');
                 host.style.setProperty('--nl-talk-l', Math.round(hr.left) + 'px');
                 host.style.setProperty('--nl-talk-w', Math.round(hr.width) + 'px');
@@ -5961,12 +5969,12 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 root.hidden = false;
                 host.classList.remove('nsx-nl-talk');
                 host.classList.add('nsx-nl-on');
-                fitTalk();
                 unhide();
                 const tab = location.hash.startsWith('#/reply') ? 'reply' : location.hash.startsWith('#/message') ? 'message' : 'atMe';
                 if (tab !== st.tab) $('[data-slot="list"]').scrollTop = 0;
                 st.tab = tab;
                 renderAll();
+                fitTalk();
             };
             window.addEventListener('hashchange', syncRoute);
             window.addEventListener('popstate', () => { if (location.hash !== lastHash) syncRoute(); });
