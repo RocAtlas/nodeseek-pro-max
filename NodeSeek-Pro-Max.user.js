@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.31
+// @version      1.6.32
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5984,6 +5984,22 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             window.addEventListener('resize', fitTalk, { passive: true });
             window.visualViewport?.addEventListener('resize', fitTalk, { passive: true });
             window.visualViewport?.addEventListener('scroll', fitTalk, { passive: true });
+            // 移动端每次打开私信会话都默认开启 Markdown（站点会记住上次的开关，关过一次之后就一直是 Off）
+            // 站点组件 created 时异步读取偏好且只会把它置为 true，所以随时置 true 都不会被覆盖回去
+            let mdTimer = 0;
+            const forceMarkdown = () => {
+                clearInterval(mdTimer);
+                let tries = 0;
+                mdTimer = setInterval(() => {
+                    let el = host.querySelector('.message-input');
+                    while (el && el !== host && !el.__vue__) el = el.parentElement;
+                    const vm = el && el.__vue__;
+                    if (vm && 'markdownMode' in vm.$data) {
+                        if (!vm.markdownMode) vm.markdownMode = true;
+                        clearInterval(mdTimer);
+                    } else if (++tries > 40) clearInterval(mdTimer);
+                }, 50);
+            };
             const syncRoute = () => {
                 lastHash = location.hash;
                 if (isTalk()) {
@@ -5992,6 +6008,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                     unhide();
                     root.hidden = true;
                     fitTalk();
+                    if (mqMobile.matches) forceMarkdown();
                     return;
                 }
                 root.hidden = false;
