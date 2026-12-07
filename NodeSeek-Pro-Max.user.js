@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.25
+// @version      1.6.26
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5534,9 +5534,6 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 .nsx-nl-lead{display:flex;align-items:center;flex:none}
 .nsx-nl-dot{flex:none;width:8px;height:8px;margin-right:10px;border-radius:50%;background:var(--nl-accent);box-shadow:0 0 8px var(--nl-accent-glow);transition:opacity .2s,transform .2s}
 .nsx-nl-dot.r{opacity:0;transform:scale(.5)}
-.nsx-nl-lead{position:relative}
-.nsx-nl-dot{position:absolute;top:-1px;left:-1px;z-index:1;width:10px;height:10px;margin:0;border:2px solid #fff;box-shadow:0 0 6px var(--nl-accent-glow)}
-:is(.dark,.dark-layout) .nsx-nl-dot{border-color:#1c2436}
 .nsx-nl-avimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;background:#fff}
 .nsx-nl-av{position:relative;overflow:hidden;flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:#fff;font-size:13px;font-weight:600;letter-spacing:-.01em;box-shadow:0 0 0 2px rgba(255,255,255,.5),0 1px 2px rgba(15,23,42,.12);user-select:none}
 :is(.dark,.dark-layout) .nsx-nl-av{box-shadow:0 0 0 2px rgba(255,255,255,.15)}
@@ -5647,9 +5644,6 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   .nsx-nl-bar>.nsx-nl-count{display:none}
   .nsx-nl-searchbar .nsx-nl-count{display:block}
   .nsx-nl-root{padding:0 0 16px}
-  .nsx-nl-lead{position:relative}
-  .nsx-nl-dot{position:absolute;top:-1px;left:-1px;z-index:1;width:10px;height:10px;margin:0;border:2px solid #fff;box-shadow:0 0 6px var(--nl-accent-glow)}
-  :is(.dark,.dark-layout) .nsx-nl-dot{border-color:#1c2436}
   .nsx-nl-chev{display:none}
   .nsx-nl-l1{flex-wrap:nowrap}
   .nsx-nl-who{flex:0 1 auto}
