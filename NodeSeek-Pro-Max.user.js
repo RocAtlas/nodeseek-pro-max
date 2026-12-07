@@ -3371,7 +3371,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                 if (!cell) return;
                 const width = Math.round(cell.getBoundingClientRect().width);
                 if (width >= 24 && width <= 56) {
-                    const value = `${width}px`;
+                    // 移动端图标按钮收窄到 30px（图标本身 20px 不变），避免顶栏占宽过多
+                    const value = `${Math.min(width, 30)}px`;
                     if (group.style.getPropertyValue("--nsx-head-cell") !== value) group.style.setProperty("--nsx-head-cell", value);
                 }
                 const cs = getComputedStyle(cell);
@@ -7118,6 +7119,8 @@ function calculateSafety(input,now=Date.now()){
                     .nsx-profile-card>.nsx-card-identity .nsx-card-detail-note.is-expanded{white-space:normal;overflow:visible}
                     .nsx-profile-card>.nsx-card-identity .nsx-card-bio{white-space:inherit;overflow-wrap:anywhere;color:var(--nsx-ink);opacity:.82}
                     .nsx-profile-card{overflow-x:hidden!important;overflow-y:auto!important;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+                    /* 移动端列表行离屏时跳过绘制与布局，滚动更顺滑；视觉不变 */
+                    html.nsx-mobile :is(.post-list-item, .post-list .list-item){content-visibility:auto;contain-intrinsic-size:auto 76px}
                     .nsx-card-section{margin-top:10px;line-height:1.5}
                     .nsx-card-summary{margin-top:0;display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:1.4}
                     .nsx-summary-tenure{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:2px 6px;padding-bottom:8px;border-bottom:1px solid var(--nsx-divider);font-size:10.8px;color:var(--nsx-ink);opacity:.9}
