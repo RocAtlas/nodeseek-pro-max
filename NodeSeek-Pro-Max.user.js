@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.32
+// @version      1.6.33
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6322,11 +6322,10 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 #nodeimage-status.info { color: ${STATUS.INFO.color}; }
                 .nodeimage-login-btn { cursor: pointer; margin-left: 10px; color: ${STATUS.WARNING.color}; font-size: 13px; background: rgba(230,162,60,0.1); padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(230,162,60,0.2); }
                 .nodeimage-toolbar-container { display: flex; align-items: center; margin-left: auto; margin-right: 10px; }
-                .nodeimage-upload-btn { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px; font: inherit; font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; color: #0078ff; background: rgba(0,120,255,.08); border: 1px solid rgba(0,120,255,.22); border-radius: 999px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .15s; }
-                .nodeimage-upload-btn:hover { background: rgba(0,120,255,.14); }
-                .nodeimage-upload-btn:active { background: rgba(0,120,255,.2); }
-                .nodeimage-upload-btn svg { width: 12px; height: 12px; flex: none; }
-                :is(.dark,.dark-layout) .nodeimage-upload-btn { color: #4da3ff; background: rgba(77,163,255,.12); border-color: rgba(77,163,255,.3); }
+                .nodeimage-upload-btn { display: inline-flex; align-items: center; gap: 3px; margin-left: 10px; height: 28px; line-height: 28px; font-size: 13px; white-space: nowrap; color: #0078ff; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; transition: opacity .15s; }
+                .nodeimage-upload-btn:hover { opacity: .75; }
+                .nodeimage-upload-btn svg { width: 13px; height: 13px; flex: none; }
+                :is(.dark,.dark-layout) .nodeimage-upload-btn { color: #4da3ff; }
             `);
 
                 const Utils = {
@@ -6427,8 +6426,8 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                         }
 
                         // 「上传图片」按钮：选择图片后上传到图床，并把 Markdown 插入本工具栏所属的编辑器
-                        const uploadBtn = document.createElement('button');
-                        uploadBtn.type = 'button'; uploadBtn.className = 'nodeimage-upload-btn';
+                        const uploadBtn = document.createElement('div');
+                        uploadBtn.className = 'nodeimage-upload-btn'; uploadBtn.title = '上传图片到图床';
                         uploadBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>上传图片</span>';
                         uploadBtn.addEventListener('click', async () => {
                             const cmEl = toolbar.parentElement?.querySelector('.CodeMirror');
