@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.8.4
+// @version      2.0.0
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -3152,7 +3152,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                         if (fe) body.appendChild(fe);
                     });
                     if (entry.key === "floor_quick_reply") el("div", "nsx-config-tools nsx-floor-reply-tools", body);
-                    if (entry.key === "notice_center") buildNoticeHistoryTools(body, msg => ctx.ui.layer?.msg ? ctx.ui.layer.msg(msg) : alert(msg));
+                    if (entry.key === "notice_center") buildNoticeHistoryTools(body);
                     if (entry.key === "sign_in") {
                         const tools = el("div", "nsx-config-tools", body);
                         const retry = el("button", "layui-btn layui-btn-primary", tools);
@@ -3250,6 +3250,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                     },
                     success: ly => {
                         const r = ly?.[0] || ly;
+                        wireNoticeHistoryTools(r, msg => ctx.ui.layer?.msg ? ctx.ui.layer.msg(msg) : alert(msg));
                         // 打开动画（约 0.3 秒）期间只做首屏必需的工作；看不见的部分等动画结束、
                         // 浏览器空闲时再做，避免弹窗在动画中途被长任务卡住而掉帧。
                         const afterOpen = fn => setTimeout(() => {
@@ -5796,7 +5797,7 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
         });
     }
     // 设置面板「通知中心」卡片里的删除工具：滑块默认 OFF，选到本月 / 上月 / 全部后点「删除记录」才会删除
-    function buildNoticeHistoryTools(body, toast) {
+    function buildNoticeHistoryTools(body) {
         addStyle('nsx-nc-tools-style', `
 .nsx-nc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:8px 0 2px}
 .nsx-nc-tools-label{min-width:88px;font-size:14px;color:inherit}
@@ -5812,43 +5813,62 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
 :is(.dark,.dark-layout) .nsx-nc-seg button{color:#94a3b8}
 :is(.dark,.dark-layout) .nsx-nc-seg button[aria-checked="true"]{color:#f8fafc}
 `);
+        // 这里只生成 DOM：设置面板会把内容序列化成 HTML 再交给 layui 弹窗重建，直接绑定的事件会丢失；
+        // 事件在弹窗建好后由 wireNoticeHistoryTools 绑定
         const opts = [['off', 'OFF'], ['this', '本月'], ['last', '上月'], ['all', '全部']];
-        const names = { this: '本月', last: '上月', all: '全部' };
-        let range = 'off';
         const tools = el('div', 'nsx-config-tools nsx-nc-tools', body);
         el('span', 'nsx-nc-tools-label', tools).textContent = '删除记录';
         const seg = el('div', 'nsx-nc-seg', tools);
         seg.setAttribute('role', 'radiogroup');
         seg.setAttribute('aria-label', '删除范围');
-        const ind = el('span', 'nsx-nc-ind', seg);
-        const btns = opts.map(([v, t], i) => {
+        el('span', 'nsx-nc-ind', seg);
+        opts.forEach(([v, t], i) => {
             const b = el('button', '', seg);
             b.type = 'button'; b.textContent = t; b.setAttribute('role', 'radio');
-            b.addEventListener('click', () => { range = v; sync(); });
-            return b;
+            b.dataset.range = v;
+            b.setAttribute('aria-checked', String(i === 0));
         });
         const del = el('button', 'nsx-nc-del', tools);
         del.type = 'button'; del.textContent = '删除记录';
+        del.setAttribute('aria-disabled', 'true');
         const tip = el('p', 'nsx-nc-tip', tools);
         tip.textContent = '只删除本浏览器里的通知中心本地记录（@我、回复主题、私信列表）；站点接口仍会返回的最近记录，下次打开通知中心时会重新记录。';
+    }
+    // 弹窗建好后给删除工具绑定事件（root 为弹窗根节点）
+    function wireNoticeHistoryTools(root, toast) {
+        const tools = root?.querySelector('.nsx-nc-tools');
+        if (!tools || tools.dataset.wired) return;
+        tools.dataset.wired = '1';
+        const names = { this: '本月', last: '上月', all: '全部' };
+        const ind = tools.querySelector('.nsx-nc-ind');
+        const btns = [...tools.querySelectorAll('.nsx-nc-seg button')];
+        const del = tools.querySelector('.nsx-nc-del');
+        let range = 'off';
         const sync = () => {
-            const i = opts.findIndex(o => o[0] === range);
+            const i = Math.max(0, btns.findIndex(b => b.dataset.range === range));
             ind.style.transform = `translateX(${i * 100}%)`;
             btns.forEach((b, j) => b.setAttribute('aria-checked', String(j === i)));
-            del.setAttribute('aria-disabled', String(range === 'off'));
+            del.setAttribute('aria-disabled', String(range === 'off' || !!del.dataset.busy));
         };
+        btns.forEach(b => b.addEventListener('click', () => { if (del.dataset.busy) return; range = b.dataset.range; sync(); }));
         sync();
         del.addEventListener('click', async () => {
             if (range === 'off' || del.dataset.busy) return;
             del.dataset.busy = '1';
+            del.textContent = '删除中…';
+            sync();
             try {
                 const n = await nsxNoticeHistoryDelete(range);
                 toast(n ? `已删除${names[range]}的 ${n} 条本地记录` : `${names[range]}没有可删除的本地记录`);
                 window.dispatchEvent(new Event('nsx-nl-history-changed'));
-                range = 'off'; sync();
+                range = 'off';
             } catch (err) {
                 toast('删除失败：' + (err?.message || '本地数据库不可用'));
-            } finally { delete del.dataset.busy; }
+            } finally {
+                delete del.dataset.busy;
+                del.textContent = '删除记录';
+                sync();
+            }
         });
     }
 
@@ -6168,10 +6188,15 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
                     } else if (++tries > 40) clearInterval(mdTimer);
                 }, 50);
             };
+            const MEMO_ON = '记忆存于本地，也止于本地：自 v1.7.0 起，本地历史记忆上线，但跨浏览器、卸载浏览器及隐私模式下，均无法找回。';
+            const MEMO_OFF = '本地记忆只在新风格下显示，开启新风格可查看全部记录。';
             const syncRoute = () => {
                 lastHash = location.hash;
                 const on = styleOn();
                 root.classList.toggle('nsx-nl-off', !on);
+                // 原版页面只显示站点接口的最近记录，看不到本地记忆，提示改为说明句
+                const memo = root.querySelector('.nsx-nl-memo');
+                if (memo) memo.textContent = on ? MEMO_ON : MEMO_OFF;
                 if (!on) {
                     host.classList.remove('nsx-nl-on', 'nsx-nl-talk');
                     root.hidden = false;
