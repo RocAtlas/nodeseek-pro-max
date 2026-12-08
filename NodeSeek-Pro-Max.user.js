@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.7.1
+// @version      1.7.8
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -2175,7 +2175,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             ["email_nav_link", "邮箱入口"]
         ]],
         ["通知中心", [
-            ["notice_center", "通知中心", "新风格 按主题聚合 本地历史 私信"]
+            ["notice_center", "通知中心", "新风格 按主题聚合 本地记忆 本地历史 删除记录 私信"]
         ]]
     ];
 
@@ -3152,6 +3152,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                         if (fe) body.appendChild(fe);
                     });
                     if (entry.key === "floor_quick_reply") el("div", "nsx-config-tools nsx-floor-reply-tools", body);
+                    if (entry.key === "notice_center") buildNoticeHistoryTools(body, msg => ctx.ui.layer?.msg ? ctx.ui.layer.msg(msg) : alert(msg));
                     if (entry.key === "sign_in") {
                         const tools = el("div", "nsx-config-tools", body);
                         const retry = el("button", "layui-btn layui-btn-primary", tools);
@@ -5525,7 +5526,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 .nsx-nl-btn:not(.primary):disabled{opacity:.5}
 .nsx-nl-card{position:relative;overflow:hidden;border-radius:26px;border:.5px solid var(--nl-rim);background-color:var(--nl-card);-webkit-backdrop-filter:blur(12px) saturate(180%) brightness(1.04);backdrop-filter:blur(12px) saturate(180%) brightness(1.04);box-shadow:var(--nl-shadow),var(--nl-spec),inset 0 0 0 1px rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.18)}
 .nsx-nl-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:.5px solid var(--nl-divider)}
-.nsx-nl-seg{position:relative;display:inline-grid;grid-template-columns:repeat(3,minmax(0,1fr));width:336px;max-width:100%;padding:3.5px;user-select:none;border-radius:999px;background:var(--nl-seg);box-shadow:inset 0 1px 2px rgba(15,23,42,.05)}
+.nsx-nl-seg{position:relative;display:inline-grid;grid-template-columns:repeat(3,1fr);width:auto;min-width:336px;max-width:100%;padding:3.5px;user-select:none;border-radius:999px;background:var(--nl-seg);box-shadow:inset 0 1px 2px rgba(15,23,42,.05)}
 .nsx-nl-seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;position:relative;z-index:1;min-width:0;padding:7px 14px;font:inherit;font-size:13.5px;font-weight:500;line-height:1.3;white-space:nowrap;cursor:pointer;color:var(--nl-ink2);background:transparent;border:0;border-radius:999px;transition:color .2s,background-color .25s,box-shadow .34s cubic-bezier(.32,.72,0,1)}
 .nsx-nl-seg button[aria-selected="true"]{color:var(--nl-ink);font-weight:600}
 .nsx-nl-ind{position:absolute;top:3.5px;bottom:3.5px;left:3.5px;width:calc((100% - 7px) / 3);border-radius:999px;background:var(--nl-seg-on);box-shadow:var(--nl-pill-shadow);pointer-events:none;transition:transform .34s cubic-bezier(.32,.72,0,1),background-color .25s}
@@ -5533,10 +5534,13 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 .nsx-nl-seg button[aria-selected="true"] i{background:var(--nl-accent)}
 .nsx-nl-count{font-size:12.5px;color:var(--nl-sub);font-variant-numeric:tabular-nums}
 .nsx-nl-searchbar{padding:12px 20px 4px}
-.nsx-nl-search{display:block;width:100%;height:36px;padding:0 16px;font:inherit;font-size:13px;color:var(--nl-ink);background:var(--nl-input);border:.5px solid var(--nl-rim);border-radius:999px;box-shadow:inset 0 1px 2px rgba(15,23,42,.04);outline:none;transition:background-color .2s,border-color .2s,box-shadow .2s}
+.nsx-nl-search{display:block;width:100%;height:36px;padding:0 16px;font:inherit;font-size:13px;color:var(--nl-ink);background:var(--nl-input);border:.5px solid #e5e7eb;border-radius:999px;box-shadow:inset 0 1px 2px rgba(15,23,42,.04);outline:none;transition:background-color .2s,border-color .2s,box-shadow .2s}
+:is(.dark,.dark-layout) .nsx-nl-search{border-color:var(--nl-rim)}
 .nsx-nl-search::placeholder{color:var(--nl-sub)}
 .nsx-nl-search:focus{border-color:var(--nl-accent);background:var(--nl-card-strong);box-shadow:0 0 0 3.5px var(--nl-accent-soft)}
-.nsx-nl-list{max-height:min(640px,calc(100vh - 220px));min-height:180px;overflow-y:auto;overscroll-behavior:contain;padding:8px 0;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.4) transparent}
+html.nsx-nl-lockd{overflow:hidden!important;overscroll-behavior:none}
+html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
+.nsx-nl-list{max-height:var(--nl-list-max,min(640px,calc(100vh - 220px)));min-height:180px;overflow-y:auto;overscroll-behavior:contain;padding:8px 0;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.4) transparent}
 .nsx-nl-list::-webkit-scrollbar{width:6px}
 .nsx-nl-list::-webkit-scrollbar-thumb{background:rgba(148,163,184,.4);border-radius:999px}
 .nsx-nl-grp{padding:10px 20px 4px;font-size:11.5px;font-weight:600;letter-spacing:.03em;color:var(--nl-sub)}
@@ -5585,7 +5589,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   .nsx-nl-head{align-items:flex-start}
   .nsx-nl-bar{padding:12px 14px}
   .nsx-nl-searchbar{padding:10px 14px 4px}
-  .nsx-nl-seg{width:100%}
+  .nsx-nl-seg{width:100%;min-width:0}
   .nsx-nl-seg button{padding:7px 8px}
   .nsx-nl-row{margin:4px 6px;padding:12px}
   .nsx-nl-kids{margin-left:20px}
@@ -5671,7 +5675,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   .nsx-nl-row{transition:none}
   .nsx-nl-card,.nsk-notification.nsx-nl-talk>div:not(.nsx-nl-root):not(.app-switch){border:1px solid rgba(15,23,42,.1);box-shadow:0 1px 2px rgba(15,23,42,.05),0 4px 10px -6px rgba(15,23,42,.12)}
   :is(.dark,.dark-layout) .nsx-nl-card,:is(.dark,.dark-layout) .nsk-notification.nsx-nl-talk>div:not(.nsx-nl-root):not(.app-switch){border-color:rgba(255,255,255,.12);box-shadow:0 4px 10px -6px rgba(0,0,0,.45)}
-  .nsx-nl-search{border:1px solid rgba(15,23,42,.14)}
+  .nsx-nl-search{border:.5px solid #e5e7eb}
   :is(.dark,.dark-layout) .nsx-nl-search{border-color:rgba(255,255,255,.16)}
   .nsx-nl-talk .message-input .input-area{border-width:1px!important}
   .nsx-nl-talk .message-input div.input-area:not(:focus-within),.nsx-nl-talk .message-input textarea.input-area:not(:focus){border-color:rgba(15,23,42,.09)!important}
@@ -5761,6 +5765,93 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 }
 `;
 
+    // 通知中心本地记忆：按范围删除（本月 / 上月 / 全部，按通知时间、仅当前账号）。库结构见 startNoticeCenter 里的 hist
+    function nsxNoticeHistoryDelete(range) {
+        return new Promise((resolve, reject) => {
+            const win = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+            const acct = Number(win.__config__?.user?.member_id) || null;
+            if (!acct) return reject(new Error('未登录'));
+            const now = new Date();
+            const thisStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+            const lastStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
+            const hit = t => range === 'all' || (range === 'this' ? t >= thisStart : t >= lastStart && t < thisStart);
+            const rq = indexedDB.open('nsx-notice-history');
+            rq.onerror = () => reject(rq.error);
+            rq.onsuccess = () => {
+                const db = rq.result;
+                if (!db.objectStoreNames.contains('items')) { db.close(); return resolve(0); }
+                const tx = db.transaction('items', 'readwrite');
+                let n = 0;
+                const cur = tx.objectStore('items').openCursor();
+                cur.onsuccess = () => {
+                    const c = cur.result;
+                    if (!c) return;
+                    const v = c.value;
+                    if (v.acct === acct && hit(v.t)) { c.delete(); n++; }
+                    c.continue();
+                };
+                tx.oncomplete = () => { db.close(); resolve(n); };
+                tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+            };
+        });
+    }
+    // 设置面板「通知中心」卡片里的删除工具：滑块默认 OFF，选到本月 / 上月 / 全部后点「删除记录」才会删除
+    function buildNoticeHistoryTools(body, toast) {
+        addStyle('nsx-nc-tools-style', `
+.nsx-nc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:8px 0 2px}
+.nsx-nc-tools-label{min-width:88px;font-size:14px;color:inherit}
+.nsx-nc-seg{position:relative;display:inline-grid;grid-template-columns:repeat(4,1fr);padding:3px;border-radius:999px;background:rgba(120,120,128,.14)}
+.nsx-nc-ind{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 4);border-radius:999px;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.16);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.nsx-nc-seg button{position:relative;z-index:1;min-width:52px;padding:5px 12px;border:0;border-radius:999px;background:none;font:inherit;font-size:12.5px;line-height:1.4;color:#64748b;cursor:pointer;white-space:nowrap}
+.nsx-nc-seg button[aria-checked="true"]{color:#0f172a;font-weight:600}
+.nsx-nc-del{height:30px;padding:0 16px;border:0;border-radius:999px;font:inherit;font-size:12.5px;font-weight:600;color:#fff;background:#ff3b30;cursor:pointer;transition:opacity .18s}
+.nsx-nc-del[aria-disabled="true"]{opacity:.4;cursor:not-allowed}
+.nsx-nc-tip{flex-basis:100%;margin:0;font-size:12px;line-height:1.5;color:#8a94a6}
+:is(.dark,.dark-layout) .nsx-nc-seg{background:rgba(255,255,255,.1)}
+:is(.dark,.dark-layout) .nsx-nc-ind{background:rgba(255,255,255,.22);box-shadow:none}
+:is(.dark,.dark-layout) .nsx-nc-seg button{color:#94a3b8}
+:is(.dark,.dark-layout) .nsx-nc-seg button[aria-checked="true"]{color:#f8fafc}
+`);
+        const opts = [['off', 'OFF'], ['this', '本月'], ['last', '上月'], ['all', '全部']];
+        const names = { this: '本月', last: '上月', all: '全部' };
+        let range = 'off';
+        const tools = el('div', 'nsx-config-tools nsx-nc-tools', body);
+        el('span', 'nsx-nc-tools-label', tools).textContent = '删除记录';
+        const seg = el('div', 'nsx-nc-seg', tools);
+        seg.setAttribute('role', 'radiogroup');
+        seg.setAttribute('aria-label', '删除范围');
+        const ind = el('span', 'nsx-nc-ind', seg);
+        const btns = opts.map(([v, t], i) => {
+            const b = el('button', '', seg);
+            b.type = 'button'; b.textContent = t; b.setAttribute('role', 'radio');
+            b.addEventListener('click', () => { range = v; sync(); });
+            return b;
+        });
+        const del = el('button', 'nsx-nc-del', tools);
+        del.type = 'button'; del.textContent = '删除记录';
+        const tip = el('p', 'nsx-nc-tip', tools);
+        tip.textContent = '只删除本浏览器里的通知中心本地记录（@我、回复主题、私信列表）；站点接口仍会返回的最近记录，下次打开通知中心时会重新记录。';
+        const sync = () => {
+            const i = opts.findIndex(o => o[0] === range);
+            ind.style.transform = `translateX(${i * 100}%)`;
+            btns.forEach((b, j) => b.setAttribute('aria-checked', String(j === i)));
+            del.setAttribute('aria-disabled', String(range === 'off'));
+        };
+        sync();
+        del.addEventListener('click', async () => {
+            if (range === 'off' || del.dataset.busy) return;
+            del.dataset.busy = '1';
+            try {
+                const n = await nsxNoticeHistoryDelete(range);
+                toast(n ? `已删除${names[range]}的 ${n} 条本地记录` : `${names[range]}没有可删除的本地记录`);
+                window.dispatchEvent(new Event('nsx-nl-history-changed'));
+                range = 'off'; sync();
+            } catch (err) {
+                toast('删除失败：' + (err?.message || '本地数据库不可用'));
+            } finally { delete del.dataset.busy; }
+        });
+    }
+
     function startNoticeCenter() {
         if (!location.pathname.startsWith('/notification')) return;
         const html = document.documentElement;
@@ -5778,6 +5869,8 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
         const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
         const styleOn = () => { const v = ncCfg().new_style; return typeof v === 'boolean' ? v : lsGet(STYLE_KEY) !== '0'; };
         const groupedOn = () => { const v = ncCfg().grouped; return typeof v === 'boolean' ? v : lsGet(GROUP_KEY) === '1'; };
+        // 本地记忆：关闭后不再读写 IndexedDB，只显示接口返回的最近记录（已存的数据保留，可在设置里删除）
+        const memOn = () => ncCfg().memory !== false;
         if (styleOn()) html.classList.add('nsx-nl-pre');
         const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const GRADS = [['#ffcc00', '#ff9500'], ['#38bdf8', '#007aff'], ['#ff453a', '#991b1b'], ['#818cf8', '#4f46e5'], ['#c084fc', '#7c3aed'],
@@ -5799,8 +5892,10 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
         const dayKey = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
         const daysAgo = d => Math.round((dayKey(new Date()) - dayKey(d)) / 86400000);
         const clock = d => `${d.getHours() < 12 ? '上午' : '下午'} ${d.getHours() % 12 || 12}:${pad(d.getMinutes())}`;
-        const fmtTime = (d, withDate) => (withDate && daysAgo(d) > 0 ? `${d.getMonth() + 1}/${d.getDate()} ` : '') + clock(d);
-        const dayName = d => { const n = daysAgo(d); return n === 0 ? '今天' : n === 1 ? '昨天' : `${d.getMonth() + 1}月${d.getDate()}日`; };
+        // 非本年的日期带上年份
+        const otherYear = d => d.getFullYear() !== new Date().getFullYear();
+        const fmtTime = (d, withDate) => (withDate && daysAgo(d) > 0 ? `${otherYear(d) ? d.getFullYear() + '/' : ''}${d.getMonth() + 1}/${d.getDate()} ` : '') + clock(d);
+        const dayName = d => { const n = daysAgo(d); return n === 0 ? '今天' : n === 1 ? '昨天' : `${otherYear(d) ? d.getFullYear() + '年' : ''}${d.getMonth() + 1}月${d.getDate()}日`; };
         const sectionOf = (d, dayOnly) => {
             if (dayOnly) return dayName(d);
             const h = d.getHours();
@@ -5871,7 +5966,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             const root = document.createElement('div');
             root.className = 'nsx-nl-root';
             root.innerHTML = `<div class="nsx-nl-head"><div class="nsx-nl-hl"><h1 class="nsx-nl-title">通知中心</h1></div><div class="nsx-nl-acts" data-slot="acts"></div></div>
-                <p class="nsx-nl-memo">记忆存于本地，也止于本地：自 v1.7.0 起，本地历史记忆上线，但跨浏览器、卸载浏览器及隐私模式下，均无法找回。</p>
+                <p class="nsx-nl-memo"${memOn() ? '' : ' hidden'}>记忆存于本地，也止于本地：自 v1.7.0 起，本地历史记忆上线，但跨浏览器、卸载浏览器及隐私模式下，均无法找回。</p>
                 <section class="nsx-nl-card" aria-label="通知列表">
                   <div class="nsx-nl-bar"><div class="nsx-nl-seg" role="tablist" aria-label="通知分类" data-slot="tabs"></div><span class="nsx-nl-count" data-slot="count"></span></div>
                   <div class="nsx-nl-searchbar"><input class="nsx-nl-search" type="search" placeholder="搜索用户名或内容（按 / 聚焦）" aria-label="搜索通知"><span class="nsx-nl-count" data-slot="count"></span></div>
@@ -5891,14 +5986,18 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 toast.t = setTimeout(() => el.classList.remove('show'), 2400);
             };
 
+            // 内容没变就不替换 DOM：轮询刷新时列表节点、滚动位置、开发者工具里选中的元素都保持不动
+            const setHtml = (el, h) => { if (el.__nsxHtml !== h) { el.innerHTML = h; el.__nsxHtml = h; } };
             const renderHead = () => {
                 const total = unreadOf('atMe') + unreadOf('reply') + unreadOf('message');
                 const loaded = Object.values(st.data).every(Boolean);
                 const pill = !loaded ? '' : total ? `<span class="nsx-nl-pill">${total} 条未读</span>` : '<span class="nsx-nl-pill ok">全部已读</span>';
-                $('.nsx-nl-title').innerHTML = `通知中心${pill}`;
-                $('[data-slot="acts"]').innerHTML = `
+                setHtml($('.nsx-nl-title'), `通知中心${pill}`);
+                const groupBtn = st.tab === 'message' ? '' :
+                    `<button type="button" class="nsx-nl-btn${st.grouped ? ' on' : ''}" data-act="group" aria-pressed="${st.grouped}">${ICON.group}<span>按主题聚合</span></button>`;
+                setHtml($('[data-slot="acts"]'), `${groupBtn}
                   <button type="button" class="nsx-nl-btn${st.unreadOnly ? ' on' : ''}" data-act="unread" aria-pressed="${st.unreadOnly}"><span class="nsx-nl-fdot"></span><span>仅看未读</span></button>
-                  <button type="button" class="nsx-nl-btn primary" data-act="all" ${unreadOf(st.tab) ? '' : 'disabled'}>${ICON.check}<span>全部标为已读</span></button>`;
+                  <button type="button" class="nsx-nl-btn primary" data-act="all" ${unreadOf(st.tab) ? '' : 'disabled'}>${ICON.check}<span>全部标为已读</span></button>`);
                 const seg = $('[data-slot="tabs"]');
                 if (!seg.firstChild) {
                     seg.innerHTML = '<span class="nsx-nl-ind" aria-hidden="true"></span>' + Object.keys(TABS).map(k => `<button type="button" role="tab" data-tab="${k}"><span>${TABS[k].label}</span><i hidden></i></button>`).join('');
@@ -5908,7 +6007,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                     const n = unreadOf(k);
                     b.setAttribute('aria-selected', String(st.tab === k));
                     b.lastChild.hidden = !n;
-                    b.lastChild.textContent = n || '';
+                    b.lastChild.textContent = n > 999 ? '999+' : (n || '');
                     if (st.tab === k) seg.firstChild.style.transform = `translateX(${idx * 100}%)`;
                 });
                 const countTxt = st.data[st.tab] ? `共 ${visible().length} ${st.tab === 'message' ? '个对话' : '条'}` : '';
@@ -5955,10 +6054,10 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 
             const renderList = () => {
                 const list = $('[data-slot="list"]');
-                if (!st.data[st.tab]) { list.innerHTML = '<div class="nsx-nl-loading" role="status" aria-label="加载中"><i></i></div>'; return; }
+                if (!st.data[st.tab]) { setHtml(list, '<div class="nsx-nl-loading" role="status" aria-label="加载中"><i></i></div>'); return; }
                 const items = visible();
                 if (!items.length) {
-                    list.innerHTML = `<div class="nsx-nl-empty"><i>${ICON.done}</i><b>暂无符合条件的${st.tab === 'message' ? '私信' : '通知'}</b><span>这里干干净净，所有消息都处理完啦</span></div>`;
+                    setHtml(list, `<div class="nsx-nl-empty"><i>${ICON.done}</i><b>暂无符合条件的${st.tab === 'message' ? '私信' : '通知'}</b><span>这里干干净净，所有消息都处理完啦</span></div>`);
                     return;
                 }
                 const dayOnly = st.tab === 'message';
@@ -5975,7 +6074,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 } else {
                     items.forEach(i => { head(i.t); out += rowHtml(i); });
                 }
-                list.innerHTML = out;
+                setHtml(list, out);
             };
 
             const renderAll = () => { renderHead(); renderList(); };
@@ -6004,6 +6103,17 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 const lock = talk || host.classList.contains('nsx-nl-on');
                 html.classList.toggle('nsx-nl-lock', lock);
                 setResizeMode(lock && mqMobile.matches);
+                // 电脑端列表：页面锁定不滚动（卡片外滚轮无效），列表高度撑到卡片底部距窗口 5px，只在卡片内滚动
+                const deskList = !mqMobile.matches && !talk && lock;
+                html.classList.toggle('nsx-nl-lockd', deskList);
+                if (deskList) {
+                    if (window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
+                    const list = root.querySelector('.nsx-nl-list'), card = root.querySelector('.nsx-nl-card');
+                    if (list && card) {
+                        const lr = list.getBoundingClientRect(), below = card.getBoundingClientRect().bottom - lr.bottom;
+                        host.style.setProperty('--nl-list-max', Math.max(180, Math.round(window.innerHeight - lr.top - below - 5)) + 'px');
+                    }
+                }
                 if (!mqMobile.matches) return;
                 if (window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
                 const vv = window.visualViewport ? window.visualViewport.height : window.innerHeight;
@@ -6110,6 +6220,12 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 const act = e.target.closest('[data-act]');
                 if (act) {
                     const a = act.dataset.act;
+                    if (a === 'group') {
+                        // 页面按钮和脚本设置里的「按主题聚合」是同一个设置
+                        st.grouped = !st.grouped;
+                        try { store.set('notice_center.grouped', st.grouped); } catch (err) { /* 忽略 */ }
+                        renderAll(); return;
+                    }
                     if (a === 'unread') { st.unreadOnly = !st.unreadOnly; renderAll(); return; }
                     if (a === 'all') {
                         if (await postMark(st.tab, '?all=true', null)) {
@@ -6246,7 +6362,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                     localStorage.setItem(CACHE_KEY, JSON.stringify(c));
                 } catch (err) { /* 缓存不可用时忽略 */ }
                 const acct = meId();
-                if (acct) hist.markViewed(acct, tab, ids).catch(() => { });
+                if (acct && memOn()) hist.markViewed(acct, tab, ids).catch(() => { });
             };
             try {
                 const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
@@ -6254,7 +6370,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             } catch (err) { /* 缓存损坏时忽略 */ }
             syncRoute();
             // 接口返回前先用本地历史渲染（比缓存的 50 条更全）
-            if (meId()) hist.all(meId()).then(h => {
+            if (meId() && memOn()) hist.all(meId()).then(h => {
                 if (freshDone || !(h.atMe.length + h.reply.length + h.message.length)) return;
                 applyHist(h);
                 if (!root.hidden) renderAll();
@@ -6271,7 +6387,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ me: meId(), v: res })); } catch (err) { /* 存储已满时忽略 */ }
                     // 合并进本地历史，再用合并后的全部记录渲染；数据库不可用时就只显示接口返回的这些
                     const acct = meId();
-                    if (acct) {
+                    if (acct && memOn()) {
                         try {
                             await hist.put(acct, { atMe: res[0].data, reply: res[1].data, message: res[2].msgArray });
                             applyHist(await hist.all(acct));
@@ -6310,6 +6426,8 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 loadLists();
             });
             window.addEventListener('pageshow', e => { if (e.persisted) loadLists(); });
+            // 在脚本设置里删除了本地记录后，按接口最新数据 + 剩余记录重新显示
+            window.addEventListener('nsx-nl-history-changed', () => { loadLists(); });
         });
     }
 
@@ -6346,11 +6464,11 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
         define({
             id: "noticeCenter",
             order: 210,
-            cfg: { notice_center: { new_style: localStorage.getItem("nsx-nl-style") !== "0", grouped: localStorage.getItem("nsx-nl-grouped") === "1" } },
+            cfg: { notice_center: { new_style: localStorage.getItem("nsx-nl-style") !== "0", grouped: localStorage.getItem("nsx-nl-grouped") === "1", memory: true } },
             meta: {
                 notice_center: {
                     label: "通知中心", group: "🔔 通知中心",
-                    fields: { new_style: { type: "SWITCH", label: "新风格" }, grouped: { type: "SWITCH", label: "按主题聚合" } }
+                    fields: { new_style: { type: "SWITCH", label: "新风格" }, grouped: { type: "SWITCH", label: "按主题聚合" }, memory: { type: "SWITCH", label: "本地记忆" } }
                 }
             }
         });
