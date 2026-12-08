@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.41
+// @version      1.7.0
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5506,8 +5506,10 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 .nsx-nl-sw[aria-checked="true"] i{background:#007aff}
 .nsx-nl-sw[aria-checked="true"] i::after{transform:translateX(12px)}
 .nsx-nl-sw:focus-visible{outline:2px solid var(--nl-accent);outline-offset:2px}
+.nsx-nl-memo{margin:-8px 4px 14px;font-size:12px;line-height:1.5;color:#5b6472}
+:is(.dark,.dark-layout) .nsx-nl-memo{color:#94a3b8}
 .nsx-nl-root.nsx-nl-off{padding:14px 16px 6px}
-.nsx-nl-off :is(.nsx-nl-card,.nsx-nl-acts,.nsx-nl-pill,.nsx-nl-toast){display:none!important}
+.nsx-nl-off :is(.nsx-nl-card,.nsx-nl-acts,.nsx-nl-pill,.nsx-nl-toast,.nsx-nl-memo){display:none!important}
 .nsx-nl-off .nsx-nl-head{margin:0}
 .nsx-nl-off .nsx-nl-title{font-size:20px}
 .nsx-nl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -5705,6 +5707,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   .nsx-nl-title{gap:8px;font-size:22px}
   .nsx-nl-pill{padding:2px 8px;font-size:11px}
   .nsx-nl-hl{gap:8px}
+  .nsx-nl-memo{margin:-4px 2px 10px;font-size:11px}
   .nsx-nl-sw{gap:5px;height:21px;padding:0 3px 0 8px;font-size:11px}
   .nsx-nl-sw i{width:24px;height:15px}
   .nsx-nl-sw i::after{width:11px;height:11px}
@@ -5872,6 +5875,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             const root = document.createElement('div');
             root.className = 'nsx-nl-root';
             root.innerHTML = `<div class="nsx-nl-head"><div class="nsx-nl-hl"><h1 class="nsx-nl-title">通知中心</h1><button type="button" class="nsx-nl-sw" role="switch" aria-checked="true" data-act="style" title="切换通知中心新风格 / 站点原样式"><span>新风格</span><i aria-hidden="true"></i></button></div><div class="nsx-nl-acts" data-slot="acts"></div></div>
+                <p class="nsx-nl-memo">记忆存于本地，也止于本地：自 v1.7.0 起，本地历史记忆上线，但跨浏览器、卸载浏览器及隐私模式下，均无法找回。</p>
                 <section class="nsx-nl-card" aria-label="通知列表">
                   <div class="nsx-nl-bar"><div class="nsx-nl-seg" role="tablist" aria-label="通知分类" data-slot="tabs"></div><span class="nsx-nl-count" data-slot="count"></span></div>
                   <div class="nsx-nl-searchbar"><input class="nsx-nl-search" type="search" placeholder="搜索用户名或内容（按 / 聚焦）" aria-label="搜索通知"><span class="nsx-nl-count" data-slot="count"></span></div>
@@ -6172,6 +6176,74 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 if (e.key === '/' && !e.metaKey) { e.preventDefault(); $('.nsx-nl-search').focus(); }
             }, true);
 
+            // 本地历史记忆：站点接口只返回最近 50 条 @我 / 回复、私信对话列表，每次拉取都合并进 IndexedDB，
+            // 列表显示合并后的全部历史。数据库属于 nodeseek.com 站点本身，脚本更新/重装都不会清掉；
+            // 库名、表名与 [账号, 分类, ID] 主键保持不变，以后改结构只能在 onupgradeneeded 里按版本迁移，不能删库重建
+            const hist = (() => {
+                const DB_NAME = 'nsx-notice-history', STORE = 'items';
+                let dbp = null;
+                const open = () => dbp || (dbp = new Promise((res, rej) => {
+                    if (!window.indexedDB) return rej(new Error('no idb'));
+                    const rq = indexedDB.open(DB_NAME, 1);
+                    rq.onupgradeneeded = () => {
+                        const db = rq.result;
+                        if (!db.objectStoreNames.contains(STORE)) {
+                            const os = db.createObjectStore(STORE, { keyPath: ['acct', 'tab', 'id'] });
+                            os.createIndex('byTab', ['acct', 'tab']);
+                        }
+                    };
+                    rq.onsuccess = () => res(rq.result);
+                    rq.onerror = () => rej(rq.error);
+                    rq.onblocked = () => rej(new Error('idb blocked'));
+                }).catch(err => { dbp = null; throw err; }));
+                const done = tx => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => rej(tx.error); });
+                const reqP = rq => new Promise((res, rej) => { rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); });
+                // 尽量申请持久化存储，降低浏览器空间紧张时被自动清理的概率（浏览器可拒绝）
+                try { navigator.storage?.persist?.(); } catch (err) { /* 忽略 */ }
+                const keyOf = (tab, x, me) => tab === 'message' ? (x.sender_id === me ? x.receiver_id : x.sender_id) : x.id;
+                return {
+                    // 把一次接口结果写入库：@我 / 回复按通知 ID 覆盖；私信按对方用户 ID 覆盖为最新一条（只存对话列表，不存聊天记录）
+                    async put(acct, lists) {
+                        const db = await open();
+                        const tx = db.transaction(STORE, 'readwrite');
+                        const os = tx.objectStore(STORE);
+                        for (const [tab, arr] of Object.entries(lists)) {
+                            (arr || []).forEach(x => {
+                                const id = keyOf(tab, x, acct);
+                                if (id != null) os.put({ acct, tab, id, t: Date.parse(x.created_at) || 0, x });
+                            });
+                        }
+                        await done(tx);
+                    },
+                    async all(acct) {
+                        const db = await open();
+                        const os = db.transaction(STORE).objectStore(STORE);
+                        const out = {};
+                        for (const tab of ['atMe', 'reply', 'message']) {
+                            const rows = await reqP(os.index('byTab').getAll([acct, tab]));
+                            out[tab] = rows.sort((p, q) => q.t - p.t).map(r => r.x);
+                        }
+                        return out;
+                    },
+                    // 标已读同步进库；ids 为空表示该分类全部已读
+                    async markViewed(acct, tab, ids) {
+                        const db = await open();
+                        const tx = db.transaction(STORE, 'readwrite');
+                        const os = tx.objectStore(STORE);
+                        const set = ids && new Set(ids.map(String));
+                        const rows = await reqP(os.index('byTab').getAll([acct, tab]));
+                        rows.forEach(r => { if ((!set || set.has(String(r.id))) && r.x.viewed !== 1) { r.x.viewed = 1; os.put(r); } });
+                        await done(tx);
+                    }
+                };
+            })();
+            const applyHist = h => {
+                st.data.atMe = h.atMe.map(x => norm(x, 'atMe'));
+                st.data.reply = h.reply.map(x => norm(x, 'reply'));
+                st.data.message = h.message.map(normMsg);
+            };
+            let freshDone = false;
+
             // 先用上次缓存的列表立即渲染（不等接口），接口返回后再静默刷新
             const CACHE_KEY = 'nsx-nl-cache-v1';
             const apply = ([a, r, m]) => {
@@ -6189,22 +6261,39 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                     list.forEach(x => { if (!set || set.has(String(x.id))) x.viewed = 1; });
                     localStorage.setItem(CACHE_KEY, JSON.stringify(c));
                 } catch (err) { /* 缓存不可用时忽略 */ }
+                const acct = meId();
+                if (acct) hist.markViewed(acct, tab, ids).catch(() => { });
             };
             try {
                 const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
                 if (cached && cached.me === meId() && Array.isArray(cached.v)) apply(cached.v);
             } catch (err) { /* 缓存损坏时忽略 */ }
             syncRoute();
+            // 接口返回前先用本地历史渲染（比缓存的 50 条更全）
+            if (meId()) hist.all(meId()).then(h => {
+                if (freshDone || !(h.atMe.length + h.reply.length + h.message.length)) return;
+                applyHist(h);
+                if (!root.hidden) renderAll();
+            }).catch(() => { });
             const getJson = async url => { try { return await (await fetch(url, { credentials: 'include' })).json(); } catch (err) { return null; } };
             let loading = null;
             const loadLists = () => loading || (loading = Promise.all([
                 getJson('/api/notification/at-me/list'),
                 getJson('/api/notification/reply-to-me/list'),
                 getJson('/api/notification/message/list')
-            ]).then(res => {
+            ]).then(async res => {
                 if (res.every(x => x?.success)) {
                     apply(res);
                     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ me: meId(), v: res })); } catch (err) { /* 存储已满时忽略 */ }
+                    // 合并进本地历史，再用合并后的全部记录渲染；数据库不可用时就只显示接口返回的这些
+                    const acct = meId();
+                    if (acct) {
+                        try {
+                            await hist.put(acct, { atMe: res[0].data, reply: res[1].data, message: res[2].msgArray });
+                            applyHist(await hist.all(acct));
+                        } catch (err) { /* 忽略 */ }
+                    }
+                    freshDone = true;
                 } else if (!Object.values(st.data).every(Boolean)) apply(res);
                 if (!root.hidden) renderAll();
             }).finally(() => { loading = null; }));
