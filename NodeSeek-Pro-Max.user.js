@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.39
+// @version      1.6.41
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5499,11 +5499,12 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 .nsx-nl-pill{font-size:12px;font-weight:600;letter-spacing:0;line-height:1.5;border-radius:999px;padding:4px 10px;color:var(--nl-accent);background:var(--nl-accent-soft);font-variant-numeric:tabular-nums}
 .nsx-nl-pill.ok{color:var(--nl-green);background:var(--nl-green-soft)}
 .nsx-nl-hl{display:flex;align-items:center;gap:14px;min-width:0}
-.nsx-nl-sw{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 5px 0 11px;border:0;border-radius:999px;background:var(--nl-card-strong);box-shadow:var(--nl-pill-shadow);font:inherit;font-size:12px;font-weight:600;line-height:1;color:var(--nl-ink2);cursor:pointer;-webkit-tap-highlight-color:transparent}
-.nsx-nl-sw i{position:relative;flex:none;width:34px;height:20px;border-radius:999px;background:rgba(120,120,128,.28);transition:background-color .2s}
-.nsx-nl-sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .22s cubic-bezier(.22,1,.36,1)}
-.nsx-nl-sw[aria-checked="true"] i{background:var(--nl-green)}
-.nsx-nl-sw[aria-checked="true"] i::after{transform:translateX(14px)}
+/* 与「N 条未读」胶囊同尺寸；液态玻璃底（同右侧按钮）、黑灰文字；开关为 iOS 蓝 */
+.nsx-nl-sw{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 4px 0 10px;border:.5px solid var(--nl-rim);border-radius:999px;background:var(--nl-card);box-shadow:0 2px 8px rgba(15,23,42,.05),var(--nl-spec);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);font:inherit;font-size:12px;font-weight:600;letter-spacing:0;line-height:1;color:var(--nl-ink2);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nsx-nl-sw i{position:relative;flex:none;width:30px;height:18px;border-radius:999px;background:rgba(120,120,128,.28);transition:background-color .2s}
+.nsx-nl-sw i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.nsx-nl-sw[aria-checked="true"] i{background:#007aff}
+.nsx-nl-sw[aria-checked="true"] i::after{transform:translateX(12px)}
 .nsx-nl-sw:focus-visible{outline:2px solid var(--nl-accent);outline-offset:2px}
 .nsx-nl-root.nsx-nl-off{padding:14px 16px 6px}
 .nsx-nl-off :is(.nsx-nl-card,.nsx-nl-acts,.nsx-nl-pill,.nsx-nl-toast){display:none!important}
@@ -5704,10 +5705,10 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   .nsx-nl-title{gap:8px;font-size:22px}
   .nsx-nl-pill{padding:2px 8px;font-size:11px}
   .nsx-nl-hl{gap:8px}
-  .nsx-nl-sw{gap:5px;height:26px;padding:0 4px 0 9px;font-size:11px}
-  .nsx-nl-sw i{width:30px;height:18px}
-  .nsx-nl-sw i::after{width:14px;height:14px}
-  .nsx-nl-sw[aria-checked="true"] i::after{transform:translateX(12px)}
+  .nsx-nl-sw{gap:5px;height:21px;padding:0 3px 0 8px;font-size:11px}
+  .nsx-nl-sw i{width:24px;height:15px}
+  .nsx-nl-sw i::after{width:11px;height:11px}
+  .nsx-nl-sw[aria-checked="true"] i::after{transform:translateX(9px)}
   .nsx-nl-root.nsx-nl-off{padding:10px 12px 4px}
   .nsx-nl-off .nsx-nl-title{font-size:18px}
   .nsx-nl-acts{gap:6px}
