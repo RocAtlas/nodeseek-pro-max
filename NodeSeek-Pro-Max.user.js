@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.33
+// @version      1.6.35
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5530,7 +5530,8 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 .nsx-nl-row:hover,.nsx-nl-row:focus-visible{background:var(--nl-row);border-color:var(--nl-rim);box-shadow:var(--nl-row-shadow)}
 .nsx-nl-row:active{transform:scale(.996)}
 .nsx-nl-row.sys{background:var(--nl-indigo-soft);border-color:rgba(88,86,214,.14)}
-.nsx-nl-row.sys:hover{background:var(--nl-row);border-color:var(--nl-rim)}
+.nsx-nl-row.sys:hover,.nsx-nl-row.sys:focus-visible{background:rgba(88,86,214,.17);border-color:rgba(88,86,214,.2)}
+.nsx-nl-list>.nsx-nl-row.sys:first-child{margin-top:8px}
 .nsx-nl-lead{display:flex;align-items:center;flex:none}
 .nsx-nl-dot{flex:none;width:8px;height:8px;margin-right:10px;border-radius:50%;background:var(--nl-accent);box-shadow:0 0 8px var(--nl-accent-glow);transition:opacity .2s,transform .2s}
 .nsx-nl-dot.r{opacity:0;transform:scale(.5)}
@@ -5671,6 +5672,16 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 @media (max-width:640px) and (hover:none){
   .nsx-nl-row:not(.sys):hover{background:transparent;border-color:transparent;box-shadow:none}
   .nsx-nl-row:active{background:var(--nl-row)}
+}
+/* 列表每一行都用卡片样式（白底圆角 + 细边 + 轻阴影），系统通知保持紫色；聚合展开的子项不套卡片 */
+.nsx-nl-list>.nsx-nl-row:not(.sys){background:var(--nl-row);border-color:var(--nl-rim);box-shadow:var(--nl-row-shadow)}
+.nsx-nl-list>.nsx-nl-row{margin:8px 10px}
+.nsx-nl-list>.nsx-nl-row:not(.sys):hover,.nsx-nl-list>.nsx-nl-row:not(.sys):focus-visible{box-shadow:0 10px 26px -8px rgba(15,23,42,.16),inset 0 1px 0 rgba(255,255,255,.95)}
+:is(.dark,.dark-layout) .nsx-nl-list>.nsx-nl-row:not(.sys):hover{box-shadow:0 10px 26px -8px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14)}
+@media (max-width:640px){
+  .nsx-nl-list>.nsx-nl-row{margin:6px 8px}
+  .nsx-nl-list>.nsx-nl-row:not(.sys){border-color:rgba(15,23,42,.07)}
+  :is(.dark,.dark-layout) .nsx-nl-list>.nsx-nl-row:not(.sys){border-color:rgba(255,255,255,.1)}
 }
 @media (max-width:640px){
   .nsx-nl-root{padding:0 0 16px}
@@ -5931,6 +5942,10 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                     const map = new Map();
                     items.forEach(i => { if (!map.has(i.postId)) map.set(i.postId, { postId: i.postId, items: [] }); map.get(i.postId).items.push(i); });
                     [...map.values()].forEach(g => { head(g.items[0].t); out += g.items.length === 1 ? rowHtml(g.items[0]) : groupHtml(g); });
+                } else if (st.tab === 'message') {
+                    // 系统通知固定在私信列表最顶部，不参与日期分组
+                    items.filter(i => i.sys).forEach(i => { out += rowHtml(i); });
+                    items.filter(i => !i.sys).forEach(i => { head(i.t); out += rowHtml(i); });
                 } else {
                     items.forEach(i => { head(i.t); out += rowHtml(i); });
                 }
