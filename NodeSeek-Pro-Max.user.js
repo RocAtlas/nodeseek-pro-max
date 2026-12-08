@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.7.8
+// @version      1.8.4
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5544,7 +5544,7 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
 .nsx-nl-list::-webkit-scrollbar{width:6px}
 .nsx-nl-list::-webkit-scrollbar-thumb{background:rgba(148,163,184,.4);border-radius:999px}
 .nsx-nl-grp{padding:10px 20px 4px;font-size:11.5px;font-weight:600;letter-spacing:.03em;color:var(--nl-sub)}
-.nsx-nl-row{position:relative;display:flex;align-items:flex-start;gap:12px;margin:4px 10px;padding:14px 16px 14px 14px;border-radius:18px;border:.5px solid transparent;cursor:pointer;outline:none;transition:background-color .18s,border-color .18s,box-shadow .22s cubic-bezier(.22,1,.36,1),transform .16s cubic-bezier(.22,1,.36,1)}
+.nsx-nl-row{position:relative;display:flex;gap:12px;margin:4px 10px;padding:14px 16px 14px 14px;border-radius:18px;border:.5px solid transparent;cursor:pointer;outline:none;transition:background-color .18s,border-color .18s,box-shadow .22s cubic-bezier(.22,1,.36,1),transform .16s cubic-bezier(.22,1,.36,1)}
 .nsx-nl-row:hover,.nsx-nl-row:focus-visible{background:var(--nl-row);border-color:var(--nl-rim);box-shadow:var(--nl-row-shadow)}
 .nsx-nl-row:active{transform:scale(.996)}
 .nsx-nl-lead{display:flex;align-items:center;flex:none}
@@ -5651,7 +5651,7 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
 .nsx-nl-talk .cm-wrapper{height:84px!important}
 .nsx-nl-talk .message-input{padding:12px 20px 14px!important}
 .nsx-nl-talk .message-input>div:last-child{padding:12px 0 0!important}
-.nsk-notification:is(.nsx-nl-on,.nsx-nl-talk),html.nsx-nl-pre .nsk-notification{width:min(950px,100%)!important;max-width:100%!important}
+.nsk-notification:is(.nsx-nl-on,.nsx-nl-talk),html.nsx-nl-pre .nsk-notification{width:min(950px,100%)!important;max-width:100%!important;margin-top:5px!important}
 .nsx-nl-searchbar{display:flex;align-items:center;gap:10px}
 .nsx-nl-searchbar .nsx-nl-search{flex:1;min-width:0}
 .nsx-nl-searchbar .nsx-nl-count{display:none;flex:none;white-space:nowrap}
@@ -5987,7 +5987,14 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
             };
 
             // 内容没变就不替换 DOM：轮询刷新时列表节点、滚动位置、开发者工具里选中的元素都保持不动
-            const setHtml = (el, h) => { if (el.__nsxHtml !== h) { el.innerHTML = h; el.__nsxHtml = h; } };
+            // 新内容只是在旧内容后面追加（分批加载下一批）时只追加新增部分，已有节点不动
+            const setHtml = (el, h) => {
+                const old = el.__nsxHtml;
+                if (old === h) return;
+                if (old && h.startsWith(old)) el.insertAdjacentHTML('beforeend', h.slice(old.length));
+                else el.innerHTML = h;
+                el.__nsxHtml = h;
+            };
             const renderHead = () => {
                 const total = unreadOf('atMe') + unreadOf('reply') + unreadOf('message');
                 const loaded = Object.values(st.data).every(Boolean);
@@ -6052,6 +6059,8 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
                   </div>${open ? `<div class="nsx-nl-kids">${g.items.map(rowHtml).join('')}</div>` : ''}`;
             };
 
+            const LIST_PAGE = 30;
+            let listLimit = LIST_PAGE, listKey = '', listTotal = 0;
             const renderList = () => {
                 const list = $('[data-slot="list"]');
                 if (!st.data[st.tab]) { setHtml(list, '<div class="nsx-nl-loading" role="status" aria-label="加载中"><i></i></div>'); return; }
@@ -6061,19 +6070,27 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
                     return;
                 }
                 const dayOnly = st.tab === 'message';
-                let out = '', cur = null;
-                const head = t => { const sec = sectionOf(t, dayOnly); if (sec !== cur) { cur = sec; out += `<div class="nsx-nl-grp">${esc(sec)}</div>`; } };
+                // 先列出单元（一行或一个聚合组，不生成 HTML），只为前 listLimit 个单元生成 HTML；滚到底部附近再加一批（见 list 的 scroll 监听）
+                let entries;
                 if (st.grouped && st.tab !== 'message') {
                     const map = new Map();
                     items.forEach(i => { if (!map.has(i.postId)) map.set(i.postId, { postId: i.postId, items: [] }); map.get(i.postId).items.push(i); });
-                    [...map.values()].forEach(g => { head(g.items[0].t); out += g.items.length === 1 ? rowHtml(g.items[0]) : groupHtml(g); });
+                    entries = [...map.values()].map(g => ({ t: g.items[0].t, g }));
                 } else if (st.tab === 'message') {
                     // 系统通知固定在私信列表最顶部，不参与日期分组
-                    items.filter(i => i.sys).forEach(i => { out += rowHtml(i); });
-                    items.filter(i => !i.sys).forEach(i => { head(i.t); out += rowHtml(i); });
+                    entries = [...items.filter(i => i.sys).map(i => ({ i, sys: true })), ...items.filter(i => !i.sys).map(i => ({ t: i.t, i }))];
                 } else {
-                    items.forEach(i => { head(i.t); out += rowHtml(i); });
+                    entries = items.map(i => ({ t: i.t, i }));
                 }
+                // 切换分类、搜索、筛选或聚合时回到第一批
+                const key = [st.tab, st.q, st.unreadOnly, st.grouped].join('|');
+                if (key !== listKey) { listKey = key; listLimit = LIST_PAGE; }
+                listTotal = entries.length;
+                let out = '', cur = null;
+                entries.slice(0, listLimit).forEach(e => {
+                    if (!e.sys) { const sec = sectionOf(e.t, dayOnly); if (sec !== cur) { cur = sec; out += `<div class="nsx-nl-grp">${esc(sec)}</div>`; } }
+                    out += e.g ? (e.g.items.length === 1 ? rowHtml(e.g.items[0]) : groupHtml(e.g)) : rowHtml(e.i);
+                });
                 setHtml(list, out);
             };
 
@@ -6271,6 +6288,11 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
                 }
             });
             $('.nsx-nl-search').addEventListener('input', e => { st.q = e.target.value; renderAll(); });
+            // 按需加载：先渲染 30 个单元（约三屏），滚到距底部 600px 内时再渲染下一批
+            $('[data-slot="list"]').addEventListener('scroll', e => {
+                const l = e.currentTarget;
+                if (listLimit < listTotal && l.scrollTop + l.clientHeight > l.scrollHeight - 600) { listLimit += LIST_PAGE; renderList(); }
+            }, { passive: true });
             document.addEventListener('keydown', e => {
                 if (root.hidden || root.classList.contains('nsx-nl-off') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
                 if (e.key === '/' && !e.metaKey) { e.preventDefault(); $('.nsx-nl-search').focus(); }
