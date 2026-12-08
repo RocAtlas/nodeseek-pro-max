@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.37
+// @version      1.6.38
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5674,7 +5674,10 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 .nsx-nl-list>.nsx-nl-row{background:var(--nl-row);border-color:var(--nl-rim);box-shadow:var(--nl-row-shadow)}
 .nsx-nl-list>.nsx-nl-row{margin:8px 10px}
 .nsx-nl-list>.nsx-nl-row.sys{background:#ffffff}
-:is(.dark,.dark-layout) .nsx-nl-list>.nsx-nl-row.sys{background:var(--nl-row)}
+/* 日间模式：普通行半透明白，悬浮/按下时变纯白；系统通知始终纯白 */
+.nsx-nl-list>.nsx-nl-row:not(.sys){background:#ffffff42}
+.nsx-nl-list>.nsx-nl-row:not(.sys):hover,.nsx-nl-list>.nsx-nl-row:not(.sys):focus-visible,.nsx-nl-list>.nsx-nl-row:not(.sys):active{background:#ffffff}
+:is(.dark,.dark-layout) .nsx-nl-list>.nsx-nl-row,:is(.dark,.dark-layout) .nsx-nl-list>.nsx-nl-row:not(.sys):is(:hover,:focus-visible,:active){background:var(--nl-row)}
 .nsx-nl-list>.nsx-nl-row:hover,.nsx-nl-list>.nsx-nl-row:focus-visible{box-shadow:0 10px 26px -8px rgba(15,23,42,.16),inset 0 1px 0 rgba(255,255,255,.95)}
 :is(.dark,.dark-layout) .nsx-nl-list>.nsx-nl-row:hover{box-shadow:0 10px 26px -8px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14)}
 @media (max-width:640px){
