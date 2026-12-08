@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.35
+// @version      1.6.36
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5529,9 +5529,6 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 .nsx-nl-row{position:relative;display:flex;align-items:flex-start;gap:12px;margin:4px 10px;padding:14px 16px 14px 14px;border-radius:18px;border:.5px solid transparent;cursor:pointer;outline:none;transition:background-color .18s,border-color .18s,box-shadow .22s cubic-bezier(.22,1,.36,1),transform .16s cubic-bezier(.22,1,.36,1)}
 .nsx-nl-row:hover,.nsx-nl-row:focus-visible{background:var(--nl-row);border-color:var(--nl-rim);box-shadow:var(--nl-row-shadow)}
 .nsx-nl-row:active{transform:scale(.996)}
-.nsx-nl-row.sys{background:var(--nl-indigo-soft);border-color:rgba(88,86,214,.14)}
-.nsx-nl-row.sys:hover,.nsx-nl-row.sys:focus-visible{background:rgba(88,86,214,.17);border-color:rgba(88,86,214,.2)}
-.nsx-nl-list>.nsx-nl-row.sys:first-child{margin-top:8px}
 .nsx-nl-lead{display:flex;align-items:center;flex:none}
 .nsx-nl-dot{flex:none;width:8px;height:8px;margin-right:10px;border-radius:50%;background:var(--nl-accent);box-shadow:0 0 8px var(--nl-accent-glow);transition:opacity .2s,transform .2s}
 .nsx-nl-dot.r{opacity:0;transform:scale(.5)}
@@ -5670,18 +5667,18 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   .nsx-nl-talk .message-wrapper{flex:1 1 auto;max-height:none!important;min-height:0!important}
 }
 @media (max-width:640px) and (hover:none){
-  .nsx-nl-row:not(.sys):hover{background:transparent;border-color:transparent;box-shadow:none}
+  .nsx-nl-kids .nsx-nl-row:hover{background:transparent;border-color:transparent;box-shadow:none}
   .nsx-nl-row:active{background:var(--nl-row)}
 }
-/* 列表每一行都用卡片样式（白底圆角 + 细边 + 轻阴影），系统通知保持紫色；聚合展开的子项不套卡片 */
-.nsx-nl-list>.nsx-nl-row:not(.sys){background:var(--nl-row);border-color:var(--nl-rim);box-shadow:var(--nl-row-shadow)}
+/* 列表每一行（含置顶的系统通知）都用卡片样式（白底圆角 + 细边 + 轻阴影）；聚合展开的子项不套卡片 */
+.nsx-nl-list>.nsx-nl-row{background:var(--nl-row);border-color:var(--nl-rim);box-shadow:var(--nl-row-shadow)}
 .nsx-nl-list>.nsx-nl-row{margin:8px 10px}
-.nsx-nl-list>.nsx-nl-row:not(.sys):hover,.nsx-nl-list>.nsx-nl-row:not(.sys):focus-visible{box-shadow:0 10px 26px -8px rgba(15,23,42,.16),inset 0 1px 0 rgba(255,255,255,.95)}
-:is(.dark,.dark-layout) .nsx-nl-list>.nsx-nl-row:not(.sys):hover{box-shadow:0 10px 26px -8px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14)}
+.nsx-nl-list>.nsx-nl-row:hover,.nsx-nl-list>.nsx-nl-row:focus-visible{box-shadow:0 10px 26px -8px rgba(15,23,42,.16),inset 0 1px 0 rgba(255,255,255,.95)}
+:is(.dark,.dark-layout) .nsx-nl-list>.nsx-nl-row:hover{box-shadow:0 10px 26px -8px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14)}
 @media (max-width:640px){
   .nsx-nl-list>.nsx-nl-row{margin:6px 8px}
-  .nsx-nl-list>.nsx-nl-row:not(.sys){border-color:rgba(15,23,42,.07)}
-  :is(.dark,.dark-layout) .nsx-nl-list>.nsx-nl-row:not(.sys){border-color:rgba(255,255,255,.1)}
+  .nsx-nl-list>.nsx-nl-row{border-color:rgba(15,23,42,.07)}
+  :is(.dark,.dark-layout) .nsx-nl-list>.nsx-nl-row{border-color:rgba(255,255,255,.1)}
 }
 @media (max-width:640px){
   .nsx-nl-root{padding:0 0 16px}
@@ -5765,7 +5762,9 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
         };
         const TABS = { atMe: { path: 'at-me', label: '@我' }, reply: { path: 'reply-to-me', label: '回复主题' }, message: { path: 'message', label: '私信' } };
-        const st = { tab: 'atMe', unreadOnly: false, grouped: false, q: '', data: { atMe: null, reply: null, message: null }, open: {} };
+        // 「按主题聚合」开关记在 localStorage，刷新页面后保持
+        const GROUP_KEY = 'nsx-nl-grouped';
+        const st = { tab: 'atMe', unreadOnly: false, grouped: (() => { try { return localStorage.getItem(GROUP_KEY) === '1'; } catch (e) { return false; } })(), q: '', data: { atMe: null, reply: null, message: null }, open: {} };
         const pageWin = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
         const meId = () => Number(pageWin.__config__?.user?.member_id) || null;
         const pad = n => String(n).padStart(2, '0');
@@ -6075,7 +6074,11 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 const act = e.target.closest('[data-act]');
                 if (act) {
                     const a = act.dataset.act;
-                    if (a === 'group') { st.grouped = !st.grouped; renderAll(); return; }
+                    if (a === 'group') {
+                        st.grouped = !st.grouped;
+                        try { localStorage.setItem(GROUP_KEY, st.grouped ? '1' : '0'); } catch (e) { }
+                        renderAll(); return;
+                    }
                     if (a === 'unread') { st.unreadOnly = !st.unreadOnly; renderAll(); return; }
                     if (a === 'all') {
                         if (await postMark(st.tab, '?all=true', null)) {
