@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.7.0
+// @version      1.7.1
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -44,7 +44,8 @@
     if (location.pathname.startsWith('/notification')) {
         try {
             // 通知中心「新风格」开关关闭时直接用站点原样式，不做预隐藏
-            if (localStorage.getItem('nsx-nl-style') === '0') throw 0;
+            const ncStyle = (GM_getValue('settings', null) || {}).notice_center?.new_style;
+            if (ncStyle === false || (ncStyle === undefined && localStorage.getItem('nsx-nl-style') === '0')) throw 0;
             const html = document.documentElement;
             html.classList.add('nsx-nl-pre');
             const pre = document.createElement('style');
@@ -2172,6 +2173,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         ["签到与通知", [
             ["sign_in", "自动签到"], ["signin_tips", "签到结果提示"],
             ["email_nav_link", "邮箱入口"]
+        ]],
+        ["通知中心", [
+            ["notice_center", "通知中心", "新风格 按主题聚合 本地历史 私信"]
         ]]
     ];
 
@@ -5499,17 +5503,11 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 .nsx-nl-pill{font-size:12px;font-weight:600;letter-spacing:0;line-height:1.5;border-radius:999px;padding:4px 10px;color:var(--nl-accent);background:var(--nl-accent-soft);font-variant-numeric:tabular-nums}
 .nsx-nl-pill.ok{color:var(--nl-green);background:var(--nl-green-soft)}
 .nsx-nl-hl{display:flex;align-items:center;gap:14px;min-width:0}
-/* 与「N 条未读」胶囊同尺寸；液态玻璃底（同右侧按钮）、黑灰文字；开关为 iOS 蓝 */
-.nsx-nl-sw{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 4px 0 10px;border:.5px solid var(--nl-rim);border-radius:999px;background:var(--nl-card);box-shadow:0 2px 8px rgba(15,23,42,.05),var(--nl-spec);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);font:inherit;font-size:12px;font-weight:600;letter-spacing:0;line-height:1;color:var(--nl-ink2);cursor:pointer;-webkit-tap-highlight-color:transparent}
-.nsx-nl-sw i{position:relative;flex:none;width:30px;height:18px;border-radius:999px;background:rgba(120,120,128,.28);transition:background-color .2s}
-.nsx-nl-sw i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .22s cubic-bezier(.22,1,.36,1)}
-.nsx-nl-sw[aria-checked="true"] i{background:#007aff}
-.nsx-nl-sw[aria-checked="true"] i::after{transform:translateX(12px)}
-.nsx-nl-sw:focus-visible{outline:2px solid var(--nl-accent);outline-offset:2px}
 .nsx-nl-memo{margin:-8px 4px 14px;font-size:12px;line-height:1.5;color:#5b6472}
 :is(.dark,.dark-layout) .nsx-nl-memo{color:#94a3b8}
 .nsx-nl-root.nsx-nl-off{padding:14px 16px 6px}
-.nsx-nl-off :is(.nsx-nl-card,.nsx-nl-acts,.nsx-nl-pill,.nsx-nl-toast,.nsx-nl-memo){display:none!important}
+.nsx-nl-off :is(.nsx-nl-card,.nsx-nl-acts,.nsx-nl-pill,.nsx-nl-toast){display:none!important}
+.nsx-nl-off .nsx-nl-memo{margin:6px 0 0}
 .nsx-nl-off .nsx-nl-head{margin:0}
 .nsx-nl-off .nsx-nl-title{font-size:20px}
 .nsx-nl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -5708,10 +5706,6 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   .nsx-nl-pill{padding:2px 8px;font-size:11px}
   .nsx-nl-hl{gap:8px}
   .nsx-nl-memo{margin:-4px 2px 10px;font-size:11px}
-  .nsx-nl-sw{gap:5px;height:21px;padding:0 3px 0 8px;font-size:11px}
-  .nsx-nl-sw i{width:24px;height:15px}
-  .nsx-nl-sw i::after{width:11px;height:11px}
-  .nsx-nl-sw[aria-checked="true"] i::after{transform:translateX(9px)}
   .nsx-nl-root.nsx-nl-off{padding:10px 12px 4px}
   .nsx-nl-off .nsx-nl-title{font-size:18px}
   .nsx-nl-acts{gap:6px}
@@ -5777,9 +5771,13 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             style.textContent = NSX_NOTICE_CSS;
             (document.head || html).appendChild(style);
         }
-        // 「新风格」开关：关闭时只保留顶部一条标题栏 + 开关，下面显示站点原通知页
-        const STYLE_KEY = 'nsx-nl-style';
-        const styleOn = () => { try { return localStorage.getItem(STYLE_KEY) !== '0'; } catch (e) { return true; } };
+        // 「新风格」「按主题聚合」在脚本设置 →「通知中心」里切换（存于脚本设置 notice_center）；
+        // 旧版本存在 localStorage 的选择作为未设置时的默认值，升级后不丢
+        const STYLE_KEY = 'nsx-nl-style', GROUP_KEY = 'nsx-nl-grouped';
+        const ncCfg = () => { try { return (GM_getValue('settings', null) || {}).notice_center || {}; } catch (e) { return {}; } };
+        const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+        const styleOn = () => { const v = ncCfg().new_style; return typeof v === 'boolean' ? v : lsGet(STYLE_KEY) !== '0'; };
+        const groupedOn = () => { const v = ncCfg().grouped; return typeof v === 'boolean' ? v : lsGet(GROUP_KEY) === '1'; };
         if (styleOn()) html.classList.add('nsx-nl-pre');
         const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const GRADS = [['#ffcc00', '#ff9500'], ['#38bdf8', '#007aff'], ['#ff453a', '#991b1b'], ['#818cf8', '#4f46e5'], ['#c084fc', '#7c3aed'],
@@ -5794,9 +5792,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
         };
         const TABS = { atMe: { path: 'at-me', label: '@我' }, reply: { path: 'reply-to-me', label: '回复主题' }, message: { path: 'message', label: '私信' } };
-        // 「按主题聚合」开关记在 localStorage，刷新页面后保持
-        const GROUP_KEY = 'nsx-nl-grouped';
-        const st = { tab: 'atMe', unreadOnly: false, grouped: (() => { try { return localStorage.getItem(GROUP_KEY) === '1'; } catch (e) { return false; } })(), q: '', data: { atMe: null, reply: null, message: null }, open: {} };
+        const st = { tab: 'atMe', unreadOnly: false, grouped: groupedOn(), q: '', data: { atMe: null, reply: null, message: null }, open: {} };
         const pageWin = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
         const meId = () => Number(pageWin.__config__?.user?.member_id) || null;
         const pad = n => String(n).padStart(2, '0');
@@ -5874,7 +5870,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             if (!host) { unhide(); return; }
             const root = document.createElement('div');
             root.className = 'nsx-nl-root';
-            root.innerHTML = `<div class="nsx-nl-head"><div class="nsx-nl-hl"><h1 class="nsx-nl-title">通知中心</h1><button type="button" class="nsx-nl-sw" role="switch" aria-checked="true" data-act="style" title="切换通知中心新风格 / 站点原样式"><span>新风格</span><i aria-hidden="true"></i></button></div><div class="nsx-nl-acts" data-slot="acts"></div></div>
+            root.innerHTML = `<div class="nsx-nl-head"><div class="nsx-nl-hl"><h1 class="nsx-nl-title">通知中心</h1></div><div class="nsx-nl-acts" data-slot="acts"></div></div>
                 <p class="nsx-nl-memo">记忆存于本地，也止于本地：自 v1.7.0 起，本地历史记忆上线，但跨浏览器、卸载浏览器及隐私模式下，均无法找回。</p>
                 <section class="nsx-nl-card" aria-label="通知列表">
                   <div class="nsx-nl-bar"><div class="nsx-nl-seg" role="tablist" aria-label="通知分类" data-slot="tabs"></div><span class="nsx-nl-count" data-slot="count"></span></div>
@@ -5900,9 +5896,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 const loaded = Object.values(st.data).every(Boolean);
                 const pill = !loaded ? '' : total ? `<span class="nsx-nl-pill">${total} 条未读</span>` : '<span class="nsx-nl-pill ok">全部已读</span>';
                 $('.nsx-nl-title').innerHTML = `通知中心${pill}`;
-                const groupBtn = st.tab === 'message' ? '' :
-                    `<button type="button" class="nsx-nl-btn${st.grouped ? ' on' : ''}" data-act="group" aria-pressed="${st.grouped}">${ICON.group}<span>按主题聚合</span></button>`;
-                $('[data-slot="acts"]').innerHTML = `${groupBtn}
+                $('[data-slot="acts"]').innerHTML = `
                   <button type="button" class="nsx-nl-btn${st.unreadOnly ? ' on' : ''}" data-act="unread" aria-pressed="${st.unreadOnly}"><span class="nsx-nl-fdot"></span><span>仅看未读</span></button>
                   <button type="button" class="nsx-nl-btn primary" data-act="all" ${unreadOf(st.tab) ? '' : 'disabled'}>${ICON.check}<span>全部标为已读</span></button>`;
                 const seg = $('[data-slot="tabs"]');
@@ -6051,7 +6045,6 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 lastHash = location.hash;
                 const on = styleOn();
                 root.classList.toggle('nsx-nl-off', !on);
-                $('.nsx-nl-sw').setAttribute('aria-checked', String(on));
                 if (!on) {
                     host.classList.remove('nsx-nl-on', 'nsx-nl-talk');
                     root.hidden = false;
@@ -6117,15 +6110,6 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 const act = e.target.closest('[data-act]');
                 if (act) {
                     const a = act.dataset.act;
-                    if (a === 'style') {
-                        try { localStorage.setItem(STYLE_KEY, styleOn() ? '0' : '1'); } catch (e) { }
-                        syncRoute(); return;
-                    }
-                    if (a === 'group') {
-                        st.grouped = !st.grouped;
-                        try { localStorage.setItem(GROUP_KEY, st.grouped ? '1' : '0'); } catch (e) { }
-                        renderAll(); return;
-                    }
                     if (a === 'unread') { st.unreadOnly = !st.unreadOnly; renderAll(); return; }
                     if (a === 'all') {
                         if (await postMark(st.tab, '?all=true', null)) {
@@ -6357,6 +6341,18 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             if (!mod) return;
             if (!AI && mod.id === "aiComment") return;
             define(mod);
+        });
+        // 通知中心设置（只提供设置项，功能在 startNoticeCenter 里读取）；默认值沿用旧版存在 localStorage 的选择
+        define({
+            id: "noticeCenter",
+            order: 210,
+            cfg: { notice_center: { new_style: localStorage.getItem("nsx-nl-style") !== "0", grouped: localStorage.getItem("nsx-nl-grouped") === "1" } },
+            meta: {
+                notice_center: {
+                    label: "通知中心", group: "🔔 通知中心",
+                    fields: { new_style: { type: "SWITCH", label: "新风格" }, grouped: { type: "SWITCH", label: "按主题聚合" } }
+                }
+            }
         });
 
         // 创建 Observer & ctx
