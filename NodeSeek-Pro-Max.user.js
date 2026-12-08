@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      1.6.38
+// @version      1.6.39
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -43,6 +43,8 @@
     // 通知页：脚本第一时间隐藏站点原生内容并显示加载态，避免先闪一下官方样式（挂载完成后由通知模块移除）
     if (location.pathname.startsWith('/notification')) {
         try {
+            // 通知中心「新风格」开关关闭时直接用站点原样式，不做预隐藏
+            if (localStorage.getItem('nsx-nl-style') === '0') throw 0;
             const html = document.documentElement;
             html.classList.add('nsx-nl-pre');
             const pre = document.createElement('style');
@@ -5496,6 +5498,17 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
 .nsx-nl-title{display:flex;align-items:center;gap:10px;margin:0;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.025em;white-space:nowrap;color:var(--nl-ink)}
 .nsx-nl-pill{font-size:12px;font-weight:600;letter-spacing:0;line-height:1.5;border-radius:999px;padding:4px 10px;color:var(--nl-accent);background:var(--nl-accent-soft);font-variant-numeric:tabular-nums}
 .nsx-nl-pill.ok{color:var(--nl-green);background:var(--nl-green-soft)}
+.nsx-nl-hl{display:flex;align-items:center;gap:14px;min-width:0}
+.nsx-nl-sw{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 5px 0 11px;border:0;border-radius:999px;background:var(--nl-card-strong);box-shadow:var(--nl-pill-shadow);font:inherit;font-size:12px;font-weight:600;line-height:1;color:var(--nl-ink2);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nsx-nl-sw i{position:relative;flex:none;width:34px;height:20px;border-radius:999px;background:rgba(120,120,128,.28);transition:background-color .2s}
+.nsx-nl-sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.nsx-nl-sw[aria-checked="true"] i{background:var(--nl-green)}
+.nsx-nl-sw[aria-checked="true"] i::after{transform:translateX(14px)}
+.nsx-nl-sw:focus-visible{outline:2px solid var(--nl-accent);outline-offset:2px}
+.nsx-nl-root.nsx-nl-off{padding:14px 16px 6px}
+.nsx-nl-off :is(.nsx-nl-card,.nsx-nl-acts,.nsx-nl-pill,.nsx-nl-toast){display:none!important}
+.nsx-nl-off .nsx-nl-head{margin:0}
+.nsx-nl-off .nsx-nl-title{font-size:20px}
 .nsx-nl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .nsx-nl-btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;color:var(--nl-ink);background:var(--nl-card);border:.5px solid var(--nl-rim);border-radius:999px;box-shadow:0 2px 8px rgba(15,23,42,.05),var(--nl-spec);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);transition:transform .14s cubic-bezier(.22,1,.36,1),background-color .18s,color .18s,opacity .18s}
 .nsx-nl-btn svg{width:14px;height:14px;flex:none}
@@ -5690,6 +5703,13 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
   .nsx-nl-head{gap:10px;margin:2px 2px 12px}
   .nsx-nl-title{gap:8px;font-size:22px}
   .nsx-nl-pill{padding:2px 8px;font-size:11px}
+  .nsx-nl-hl{gap:8px}
+  .nsx-nl-sw{gap:5px;height:26px;padding:0 4px 0 9px;font-size:11px}
+  .nsx-nl-sw i{width:30px;height:18px}
+  .nsx-nl-sw i::after{width:14px;height:14px}
+  .nsx-nl-sw[aria-checked="true"] i::after{transform:translateX(12px)}
+  .nsx-nl-root.nsx-nl-off{padding:10px 12px 4px}
+  .nsx-nl-off .nsx-nl-title{font-size:18px}
   .nsx-nl-acts{gap:6px}
   .nsx-nl-btn{gap:5px;height:30px;padding:0 11px;font-size:12px}
   .nsx-nl-btn.primary{padding:0 12px}
@@ -5753,7 +5773,10 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             style.textContent = NSX_NOTICE_CSS;
             (document.head || html).appendChild(style);
         }
-        html.classList.add('nsx-nl-pre');
+        // 「新风格」开关：关闭时只保留顶部一条标题栏 + 开关，下面显示站点原通知页
+        const STYLE_KEY = 'nsx-nl-style';
+        const styleOn = () => { try { return localStorage.getItem(STYLE_KEY) !== '0'; } catch (e) { return true; } };
+        if (styleOn()) html.classList.add('nsx-nl-pre');
         const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const GRADS = [['#ffcc00', '#ff9500'], ['#38bdf8', '#007aff'], ['#ff453a', '#991b1b'], ['#818cf8', '#4f46e5'], ['#c084fc', '#7c3aed'],
             ['#fb923c', '#ea580c'], ['#fb7185', '#e11d48'], ['#34d399', '#059669'], ['#f472b6', '#db2777'], ['#475569', '#1e293b']];
@@ -5847,7 +5870,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             if (!host) { unhide(); return; }
             const root = document.createElement('div');
             root.className = 'nsx-nl-root';
-            root.innerHTML = `<div class="nsx-nl-head"><h1 class="nsx-nl-title">通知中心</h1><div class="nsx-nl-acts" data-slot="acts"></div></div>
+            root.innerHTML = `<div class="nsx-nl-head"><div class="nsx-nl-hl"><h1 class="nsx-nl-title">通知中心</h1><button type="button" class="nsx-nl-sw" role="switch" aria-checked="true" data-act="style" title="切换通知中心新风格 / 站点原样式"><span>新风格</span><i aria-hidden="true"></i></button></div><div class="nsx-nl-acts" data-slot="acts"></div></div>
                 <section class="nsx-nl-card" aria-label="通知列表">
                   <div class="nsx-nl-bar"><div class="nsx-nl-seg" role="tablist" aria-label="通知分类" data-slot="tabs"></div><span class="nsx-nl-count" data-slot="count"></span></div>
                   <div class="nsx-nl-searchbar"><input class="nsx-nl-search" type="search" placeholder="搜索用户名或内容（按 / 聚焦）" aria-label="搜索通知"><span class="nsx-nl-count" data-slot="count"></span></div>
@@ -6021,6 +6044,16 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             };
             const syncRoute = () => {
                 lastHash = location.hash;
+                const on = styleOn();
+                root.classList.toggle('nsx-nl-off', !on);
+                $('.nsx-nl-sw').setAttribute('aria-checked', String(on));
+                if (!on) {
+                    host.classList.remove('nsx-nl-on', 'nsx-nl-talk');
+                    root.hidden = false;
+                    unhide();
+                    fitTalk();
+                    return;
+                }
                 if (isTalk()) {
                     host.classList.remove('nsx-nl-on');
                     host.classList.add('nsx-nl-talk');
@@ -6079,6 +6112,10 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
                 const act = e.target.closest('[data-act]');
                 if (act) {
                     const a = act.dataset.act;
+                    if (a === 'style') {
+                        try { localStorage.setItem(STYLE_KEY, styleOn() ? '0' : '1'); } catch (e) { }
+                        syncRoute(); return;
+                    }
                     if (a === 'group') {
                         st.grouped = !st.grouped;
                         try { localStorage.setItem(GROUP_KEY, st.grouped ? '1' : '0'); } catch (e) { }
@@ -6130,7 +6167,7 @@ html.nsx-nl-pre .nsk-notification,.nsk-notification.nsx-nl-on{border-color:trans
             });
             $('.nsx-nl-search').addEventListener('input', e => { st.q = e.target.value; renderAll(); });
             document.addEventListener('keydown', e => {
-                if (root.hidden || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
+                if (root.hidden || root.classList.contains('nsx-nl-off') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
                 if (e.key === '/' && !e.metaKey) { e.preventDefault(); $('.nsx-nl-search').focus(); }
             }, true);
 
