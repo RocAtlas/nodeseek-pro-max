@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.1.4
+// @version      2.1.5
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6497,6 +6497,7 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
 html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(135deg,rgba(255,255,255,.16) 0%,rgba(24,32,48,.44) 48%,rgba(255,255,255,.08) 100%);--np-bg-h:linear-gradient(135deg,rgba(255,255,255,.22) 0%,rgba(30,40,60,.54) 48%,rgba(255,255,255,.12) 100%);--np-pill:rgba(30,38,56,.56);--np-rim:rgba(255,255,255,.16);--np-spec:inset 0 .5px 0 rgba(255,255,255,.24),inset 0 -.5px 0 rgba(0,0,0,.35);--np-sh:0 22px 48px -10px rgba(0,0,0,.65),0 6px 18px rgba(10,132,255,.12),0 0 0 .5px rgba(255,255,255,.08);--np-sh-h:0 28px 56px -10px rgba(0,0,0,.76),0 8px 22px rgba(10,132,255,.18),0 0 0 .5px rgba(255,255,255,.14);--np-glare:rgba(255,255,255,.22);--np-ink:#f8fafc;--np-ink2:#cbd5e1;--np-ink3:#94a3b8}
 .nsx-np-card{position:relative;box-sizing:border-box;pointer-events:auto;padding:10px 14px;border-radius:20px;background:var(--np-bg);backdrop-filter:blur(24px) saturate(215%) brightness(1.04);-webkit-backdrop-filter:blur(24px) saturate(215%) brightness(1.04);border:.5px solid var(--np-rim);box-shadow:var(--np-sh),var(--np-spec);cursor:pointer;transform-origin:top right;transition:transform .24s var(--np-spring),background .2s ease,box-shadow .24s var(--np-spring),opacity .22s ease;animation:nsx-np-in .42s var(--np-spring) backwards}
 .nsx-np-card:hover{background:var(--np-bg-h);box-shadow:var(--np-sh-h),var(--np-spec);transform:translateY(-1.5px) scale(1.01)}
+.nsx-np-card.restored{animation:none}
 .nsx-np-card.leaving{opacity:0;transform:translateX(36px) scale(.95);pointer-events:none}
 .nsx-np-card[data-type="reply"]{--c:#007aff;--g:#007aff80}
 .nsx-np-card[data-type="atMe"]{--c:#ff9500;--g:#ff950080}
@@ -6603,6 +6604,7 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
             clearTimeout(timers.get(key)?.to);
             timers.delete(key);
             list = list.filter(n => n.key !== key);
+            saveLive();
             const card = cardOf(key);
             if (card) { card.classList.add('leaving'); setTimeout(() => card.remove(), 220); }
             syncPill();
@@ -6615,12 +6617,18 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
             const bottom = head ? head.getBoundingClientRect().bottom : 0;
             stack.style.top = `${Math.max(16, Math.round(bottom) + 10)}px`;
         };
-        const push = n => {
+        // 还没处理的卡片记在 localStorage 里：点开某条跳到帖子（整页刷新）后，其余几条在新页面接着显示，
+        // 已显示的时长也接着算（常驻的最多保留 1 天）
+        const LIVE_KEY = 'nsx-np-live';
+        const saveLive = () => { try { localStorage.setItem(LIVE_KEY, JSON.stringify({ acct, items: list })); } catch (e) { /* 存储不可用时忽略 */ } };
+        // restored：换页后恢复的卡片，不再播放弹入动画；left：剩余停留时间
+        const push = (n, opt = {}) => {
             if (list.some(x => x.key === n.key)) return;
             placeTop();
+            n.at = n.at || Date.now();
             list.unshift(n);
             const card = document.createElement('article');
-            card.className = 'nsx-np-card';
+            card.className = opt.restored ? 'nsx-np-card restored' : 'nsx-np-card';
             card.dataset.key = n.key;
             card.dataset.type = n.type;
             card.setAttribute('role', 'status');
@@ -6640,8 +6648,22 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
             // 超过 4 条时收起最早的一条
             while (list.length > MAX) dismiss(list[list.length - 1].key, false);
             syncPill();
-            startTimer(n.key, stayMs());
+            saveLive();
+            startTimer(n.key, opt.left ?? stayMs());
         };
+        try {
+            const live = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null');
+            if (live?.acct === acct && Array.isArray(live.items)) {
+                const total = stayMs(), now = Date.now();
+                // 列表里最新的在前，从最早的开始恢复，顺序不变
+                live.items.slice().reverse().forEach(n => {
+                    const used = now - (Number(n?.at) || 0);
+                    if (!n?.key || !TAGS[n.type] || used < 0 || used >= (total || 864e5)) return;
+                    push(n, { restored: true, left: total ? total - used : 0 });
+                });
+            }
+            saveLive();
+        } catch (e) { /* 记录损坏时忽略 */ }
         const open = n => {
             dismiss(n.key);
             // @我 / 回复主题：点开即标为已读，与通知中心一致
