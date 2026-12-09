@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.2.3
+// @version      2.2.4
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6675,7 +6675,10 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
         // 放在顶部导航栏下方，不挡住导航栏里的设置等按钮（导航栏是固定定位，电脑端和手机端高度不同，弹出时现量）
         const placeTop = () => {
             const head = document.querySelector('#nsk-head');
-            const bottom = head ? head.getBoundingClientRect().bottom : 0;
+            const hr = head?.getBoundingClientRect();
+            // 手机端灵动岛：小胶囊（高 28）垂直居中嵌在顶部导航栏那一行里，展开时从这里往下长
+            if (di) { stack.style.top = `${hr && hr.height ? Math.max(4, Math.round(hr.top + (hr.height - 28) / 2)) : 8}px`; return; }
+            const bottom = hr ? hr.bottom : 0;
             stack.style.top = `${Math.max(16, Math.round(bottom) + 10)}px`;
         };
         // 还没处理的卡片记在 localStorage 里：点开某条跳到帖子（整页刷新）后，其余几条在新页面接着显示，
