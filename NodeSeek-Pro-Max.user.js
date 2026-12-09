@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.7
+// @version      2.6.8
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6059,8 +6059,8 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
 .nsx-di-t{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:1.4}
 .nsx-di-tm{margin-left:auto;font-size:12px;font-weight:400;color:var(--np-ink3);font-variant-numeric:tabular-nums}
 .nsx-di-x{margin:3px 0 0;font-size:12.5px;line-height:1.5;color:var(--np-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nsx-di-foot{position:sticky;bottom:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:3px 16px;font-size:12px;color:var(--np-ink3);background:#f6f7f9}
-:is(html.dark,body.dark-layout) .nsx-di-foot{background:#1f232c}
+.nsx-di-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.nsx-di-foot{flex:none;display:flex;justify-content:space-between;align-items:center;padding:3px 16px;font-size:12px;color:var(--np-ink3)}
 .nsx-di-clear{margin:0;padding:4px 10px;font:inherit;font-size:12px;line-height:1.4;color:var(--np-ink);background:var(--np-pill);border:.5px solid var(--np-rim);border-radius:12px;cursor:pointer}
 @keyframes nsx-np-in{from{opacity:0;transform:translateX(42px) scale(.94)}to{opacity:1;transform:none}}
 .nsx-np-glare{position:absolute;inset:0;border-radius:19px;pointer-events:none;overflow:hidden;z-index:0}
@@ -6139,7 +6139,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             const row = x => `<div class="nsx-di-t">${dot(x.type)}<span>${TAGS[x.type]}</span><span class="nsx-di-tm nsx-np-time" data-t="${x.t}">${ago(x.t)}</span></div><p class="nsx-di-x">${esc(x.body)}</p>`;
             if (diState === 'compact') return `<div class="nsx-di-c">${dot(n.type)}<span>${list.length} 条新通知</span></div>`;
             if (diState === 'banner') return `<div class="nsx-di-b" data-key="${esc(n.key)}">${row(n)}</div>`;
-            return list.map(x => `<div class="nsx-di-item" data-key="${esc(x.key)}">${row(x)}</div>`).join('') +
+            return '<div class="nsx-di-scroll">' + list.map(x => `<div class="nsx-di-item" data-key="${esc(x.key)}">${row(x)}</div>`).join('') + '</div>' +
                 '<div class="nsx-di-foot"><span>滑动收起</span><button type="button" class="nsx-di-clear">全部清除</button></div>';
         };
         // 先淡出内容、换成新状态的内容再淡入，高度按内容现量，宽度和圆角由 CSS 过渡
@@ -6162,7 +6162,10 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 // 条数多时列表最高占屏幕七成，超出部分在胶囊里滚动
                 const cap = Math.round(window.innerHeight * 0.7);
                 inner.style.maxHeight = diState === 'list' ? `${cap}px` : '';
-                inner.style.overflowY = diState === 'list' ? 'auto' : '';
+                // 列表只在通知区域里滚动，底部「滑动收起 / 全部清除」放在滚动区外面，始终停在底部
+                inner.style.display = diState === 'list' ? 'flex' : '';
+                inner.style.flexDirection = diState === 'list' ? 'column' : '';
+                inner.style.overflowY = diState === 'list' ? 'hidden' : '';
                 di.style.height = diState === 'off' ? '' : `${Math.min(inner.scrollHeight, cap)}px`;
                 // 小胶囊宽度跟着文字走（左右只留 11px），横幅和列表仍用 CSS 里的宽度
                 di.style.width = diState === 'compact' ? `${inner.firstElementChild.offsetWidth + 1}px` : '';
