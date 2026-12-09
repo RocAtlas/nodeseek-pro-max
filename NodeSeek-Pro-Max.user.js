@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.3
+// @version      2.6.4
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6663,8 +6663,8 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                         { key: 'emoji', name: 'Fluent', ext: 'png', ids: range(0, 48, 2) },
                         { key: 'uni', name: 'Emoji' },
                         { key: 'xhj', name: '小黄鸡', ext: 'png', ids: range(1, 32, 3) },
-                        { key: 'yct', name: '洋葱头', ext: 'gif', ids: range(1, 22, 3) },
                         { key: 'ac', name: 'AC娘', ext: 'png', ids: [...range(1, 54, 2), ...range(1001, 1040, 4), ...range(2001, 2055, 4)] },
+                        { key: 'yct', name: '洋葱头', ext: 'gif', ids: range(1, 22, 3) },
                         { key: 'app', name: 'App', ext: 'png', ids: ['vote', 'stardust'] }
                     ];
                     const byKey = Object.fromEntries(GROUPS.map(g => [g.key, g]));
