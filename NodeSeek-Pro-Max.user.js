@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.5.1
+// @version      2.5.2
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6614,6 +6614,8 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 .nsx-stk-btn svg { width: 16px; height: 16px; }
                 .nsx-stk-pop { position: fixed; z-index: 2147483000; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 12px 32px rgba(15,23,42,.18); opacity: 0; transform: translateY(-6px) scale(.98); transform-origin: top center; pointer-events: none; transition: opacity .16s, transform .2s cubic-bezier(.22,1,.36,1); font-size: 13px; }
                 .nsx-stk-pop.show { opacity: 1; transform: none; pointer-events: auto; }
+                .nsx-stk-pop.up { transform: translateY(6px) scale(.98); transform-origin: bottom center; }
+                .nsx-stk-pop.up.show { transform: none; }
                 .nsx-stk-tabs { display: flex; gap: 4px; padding: 6px 6px 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid #f0f0f0; }
                 .nsx-stk-tabs::-webkit-scrollbar { display: none; }
                 .nsx-stk-tabs button { flex: none; border: 0; background: transparent; color: #6b7280; font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
@@ -6662,7 +6664,12 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                         const r = tb.getBoundingClientRect();
                         const w = Math.min(r.width - 12, 420, innerWidth - 12);
                         const left = Math.max(6, Math.min(r.left + 6, innerWidth - w - 6));
-                        pop.style.width = `${w}px`; pop.style.left = `${left}px`; pop.style.top = `${r.bottom + 4}px`;
+                        pop.style.width = `${w}px`; pop.style.left = `${left}px`;
+                        // 下方放不下（如私信编辑器在页面底部）就改为在工具栏上方弹出
+                        const h = pop.offsetHeight, below = r.bottom + 4, above = r.top - h - 4;
+                        const up = below + h > innerHeight - 6 && above >= 6;
+                        pop.classList.toggle("up", up);
+                        pop.style.top = `${up ? above : Math.max(6, Math.min(below, innerHeight - h - 6))}px`;
                     };
                     const close = () => {
                         if (!pop?.classList.contains('show')) return;
