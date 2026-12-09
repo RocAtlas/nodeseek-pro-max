@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.5
+// @version      2.6.6
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6059,7 +6059,8 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
 .nsx-di-t{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:1.4}
 .nsx-di-tm{margin-left:auto;font-size:12px;font-weight:400;color:var(--np-ink3);font-variant-numeric:tabular-nums}
 .nsx-di-x{margin:3px 0 0;font-size:12.5px;line-height:1.5;color:var(--np-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nsx-di-foot{position:sticky;bottom:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:3px 16px;font-size:12px;color:var(--np-ink3);background:var(--np-bg);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%)}
+.nsx-di-foot{position:sticky;bottom:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:3px 16px;font-size:12px;color:var(--np-ink3);background:rgba(248,249,251,.94);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%)}
+:is(html.dark,body.dark-layout) .nsx-di-foot{background:rgba(32,36,46,.94)}
 .nsx-di-clear{margin:0;padding:4px 10px;font:inherit;font-size:12px;line-height:1.4;color:var(--np-ink);background:var(--np-pill);border:.5px solid var(--np-rim);border-radius:12px;cursor:pointer}
 @keyframes nsx-np-in{from{opacity:0;transform:translateX(42px) scale(.94)}to{opacity:1;transform:none}}
 .nsx-np-glare{position:absolute;inset:0;border-radius:19px;pointer-events:none;overflow:hidden;z-index:0}
