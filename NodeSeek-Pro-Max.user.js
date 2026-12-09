@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.2.2
+// @version      2.2.3
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6599,7 +6599,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             if (diState === 'compact') return `<div class="nsx-di-c">${dot(n.type)}<span>${list.length} 条新通知</span></div>`;
             if (diState === 'banner') return `<div class="nsx-di-b" data-key="${esc(n.key)}">${row(n)}</div>`;
             return list.map(x => `<div class="nsx-di-item" data-key="${esc(x.key)}">${row(x)}</div>`).join('') +
-                '<div class="nsx-di-foot"><span>点空白处收起</span><button type="button" class="nsx-di-clear">全部清除</button></div>';
+                '<div class="nsx-di-foot"><span>滑动收起</span><button type="button" class="nsx-di-clear">全部清除</button></div>';
         };
         // 先淡出内容、换成新状态的内容再淡入，高度按内容现量，宽度和圆角由 CSS 过渡
         const diSet = s => {
@@ -6614,6 +6614,10 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             diSwap = setTimeout(() => {
                 if (diState !== 'off') inner.innerHTML = diHtml();
                 inner.style.opacity = '1';
+                // 横幅和列表：内容先按展开后的宽度排版再量高度（胶囊此时还在从小胶囊变宽的过程中，
+                // 按当时的窄宽度量会把底部按钮挤成好几行，高度量得过长）
+                const big = diState === 'banner' || diState === 'list';
+                inner.style.width = big ? `${Math.min(360, window.innerWidth - 24) - 1}px` : '';
                 di.style.height = diState === 'off' ? '' : `${inner.scrollHeight}px`;
                 // 小胶囊宽度跟着文字走（左右只留 11px），横幅和列表仍用 CSS 里的宽度
                 di.style.width = diState === 'compact' ? `${inner.firstElementChild.offsetWidth + 1}px` : '';
