@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.2.0
+// @version      2.2.1
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6583,7 +6583,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
         // 手机端改用「灵动岛」：顶部居中的液态玻璃胶囊。新通知时展开成横幅显示内容，3 秒后收成小胶囊（显示条数），
         // 点小胶囊展开全部，点空白处收回；停留时间到了的那条从胶囊里移除，全部移除后胶囊消失
         const di = window.matchMedia('(max-width:640px)').matches ? document.createElement('div') : null;
-        let diState = 'off', diBannerTimer = null, diSwap = null;
+        let diState = 'off', diBannerTimer = null, diSwap = null, diScrollAt = 0;
         if (di) {
             stack.classList.add('nsx-np-isl');
             di.className = 'nsx-di';
@@ -6606,6 +6606,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             if (!di) return;
             if (!list.length) s = 'off';
             diState = s;
+            diScrollAt = window.scrollY;
             di.dataset.state = s;
             const inner = di.firstChild;
             inner.style.opacity = '0';
@@ -6761,6 +6762,17 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             });
             // 展开列表时点胶囊以外的地方收回小胶囊
             document.addEventListener('click', e => { if (diState === 'list' && !di.contains(e.target)) diSet('compact'); }, true);
+            // 滑动页面时，展开的横幅或列表自动收回小胶囊（滑过 12px 才算，避免轻触误收）；在胶囊上往上划也收回
+            const collapse = () => { clearTimeout(diBannerTimer); diSet('compact'); };
+            window.addEventListener('scroll', () => {
+                if ((diState === 'banner' || diState === 'list') && Math.abs(window.scrollY - diScrollAt) > 12) collapse();
+            }, { passive: true });
+            let touchY = null;
+            di.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+            di.addEventListener('touchend', e => {
+                if (touchY != null && touchY - e.changedTouches[0].clientY > 30 && (diState === 'banner' || diState === 'list')) collapse();
+                touchY = null;
+            }, { passive: true });
         }
         // 「刚刚」「N分钟前」每 30 秒更新一次
         setInterval(() => {
