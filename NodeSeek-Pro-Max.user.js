@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.0.0
+// @version      2.1.0
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -1714,8 +1714,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     const darkMode = {
         id: "darkMode",
         order: 180,
-        cfg: { dark_mode_sync: { enabled: true } },
-        meta: { dark_mode_sync: { label: "深色模式皮肤同步", group: "🎨 视觉美化" } },
+        // 常驻功能，不提供开关：关掉后深色模式下脚本弹窗会变成白底
         init(ctx) {
             const body = document.body;
             if (!body) return;
@@ -1977,19 +1976,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         default: instantPage
     }, Symbol.toStringTag, { value: 'Module' }));
 
-    // 等级标签已被移除
-    const levelTag = {
-        id: "levelTag",
-        cfg: {},
-        meta: {},
-        match: ctx => false,
-        init: () => { }
-    };
-
-    const __vite_glob_0_12 = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
-        __proto__: null,
-        default: levelTag
-    }, Symbol.toStringTag, { value: 'Module' }));
 
     /* ==========================================================================
        [ 系统核心 ] - 设置菜单 (高级设置面板)
@@ -2166,7 +2152,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             ["block_posts", "关键词过滤与高亮", "关键字 关键词管理"], ["block_view_level", "低等级内容屏蔽"]
         ]],
         ["界面与阅读", [
-            ["dark_mode_sync", "深色模式同步"], ["visited_color", "已读帖子颜色", "已访问颜色"],
+            ["visited_color", "已读帖子颜色", "已访问颜色"],
             ["time_chinese", "时间显示中文化"], ["image_slide", "大图预览"], ["smooth_scroll", "平滑滚动"],
             ["code_highlight", "代码高亮"], ["callout", "Callout 提示块"]
         ]],
@@ -2175,6 +2161,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             ["email_nav_link", "邮箱入口"]
         ]],
         ["通知中心", [
+            ["notice_push", "通知推送", "停留时间 右上角弹窗 常驻"],
             ["notice_center", "通知中心", "新风格 按主题聚合 本地记忆 本地历史 删除记录 私信"]
         ]]
     ];
@@ -3142,8 +3129,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                     const fields = m.fields || {}, hidden = new Set(m.hidden || []);
                     Object.keys(cfg).filter(k => k !== "enabled" && !isObj(cfg[k]) && !hidden.has(k)).forEach(k => {
                         const fm = fields[k] || {};
-                        const legacyLabel = ({ simple_lv_style: "简洁等级样式", simple_lv_color: "简洁等级颜色" })[k];
-                        const f = { key: k, label: fm.label || legacyLabel || k, type: inferType(cfg[k], fm), options: fm.options, placeholder: fm.placeholder, valueType: inferVT(cfg[k], fm), defaultVal: cfg[k], independent: fm.independent };
+                        const f = { key: k, label: fm.label || k, type: inferType(cfg[k], fm), options: fm.options, placeholder: fm.placeholder, valueType: inferVT(cfg[k], fm), defaultVal: cfg[k], independent: fm.independent };
                         let cur = store.get(`${base}.${k}`, cfg[k]);
                         // 处理旧版本 hide -> official 的映射
                         if (k === 'blacklist_mode' && cur === 'hide') cur = 'official';
@@ -3152,6 +3138,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                         if (fe) body.appendChild(fe);
                     });
                     if (entry.key === "floor_quick_reply") el("div", "nsx-config-tools nsx-floor-reply-tools", body);
+                    if (entry.key === "notice_push") buildNoticePushTools(body);
                     if (entry.key === "notice_center") buildNoticeHistoryTools(body);
                     if (entry.key === "sign_in") {
                         const tools = el("div", "nsx-config-tools", body);
@@ -3250,6 +3237,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                     },
                     success: ly => {
                         const r = ly?.[0] || ly;
+                        wireNoticePushTools(r);
                         wireNoticeHistoryTools(r, msg => ctx.ui.layer?.msg ? ctx.ui.layer.msg(msg) : alert(msg));
                         // 打开动画（约 0.3 秒）期间只做首屏必需的工作；看不见的部分等动画结束、
                         // 浏览器空闲时再做，避免弹窗在动画中途被长任务卡住而掉帧。
@@ -5834,9 +5822,45 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
         const tip = el('p', 'nsx-nc-tip', tools);
         tip.textContent = '只删除本浏览器里的通知中心本地记录（@我、回复主题、私信列表）；站点接口仍会返回的最近记录，下次打开通知中心时会重新记录。';
     }
+    // 设置面板「通知中心」卡片里的通知推送停留时间：常驻 / 10s / 30s / 60s，选中值写进隐藏输入框，点「保存」时一起保存
+    const PUSH_STAYS = [[0, '常驻'], [10, '10s'], [30, '30s'], [60, '60s']];
+    function buildNoticePushTools(body) {
+        const cur = Number(store.get('notice_push.stay', 30));
+        const tools = el('div', 'nsx-config-tools nsx-nc-tools nsx-nc-push', body);
+        el('span', 'nsx-nc-tools-label', tools).textContent = '停留时间';
+        const seg = el('div', 'nsx-nc-seg', tools);
+        seg.setAttribute('role', 'radiogroup');
+        seg.setAttribute('aria-label', '通知推送停留时间');
+        const idx = Math.max(0, PUSH_STAYS.findIndex(([v]) => v === cur));
+        el('span', 'nsx-nc-ind', seg).style.transform = `translateX(${idx * 100}%)`;
+        PUSH_STAYS.forEach(([v, t], i) => {
+            const b = el('button', '', seg);
+            b.type = 'button'; b.textContent = t; b.setAttribute('role', 'radio');
+            b.dataset.stay = String(v);
+            b.setAttribute('aria-checked', String(i === idx));
+        });
+        const inp = el('input', '', tools);
+        inp.type = 'hidden'; inp.name = 'notice_push.stay'; inp.dataset.valueType = 'number';
+        inp.setAttribute('value', String(PUSH_STAYS[idx][0]));
+        el('p', 'nsx-nc-tip', tools).textContent = '有新的 @我、回复、私信或系统通知时，在页面右上角弹出提醒；选「常驻」时需手动关闭。';
+    }
+    function wireNoticePushTools(root) {
+        const tools = root?.querySelector('.nsx-nc-push');
+        if (!tools || tools.dataset.wired) return;
+        tools.dataset.wired = '1';
+        const ind = tools.querySelector('.nsx-nc-ind');
+        const btns = [...tools.querySelectorAll('.nsx-nc-seg button')];
+        const inp = tools.querySelector('input[type="hidden"]');
+        btns.forEach((b, i) => b.addEventListener('click', () => {
+            ind.style.transform = `translateX(${i * 100}%)`;
+            btns.forEach((x, j) => x.setAttribute('aria-checked', String(j === i)));
+            inp.value = b.dataset.stay;
+        }));
+    }
+
     // 弹窗建好后给删除工具绑定事件（root 为弹窗根节点）
     function wireNoticeHistoryTools(root, toast) {
-        const tools = root?.querySelector('.nsx-nc-tools');
+        const tools = root?.querySelector('.nsx-nc-tools:not(.nsx-nc-push)');
         if (!tools || tools.dataset.wired) return;
         tools.dataset.wired = '1';
         const names = { this: '本月', last: '上月', all: '全部' };
@@ -6454,32 +6478,292 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
                 if (lastCounts !== null && key !== lastCounts) loadLists();
                 lastCounts = key;
             };
-            let bn = null;
-            try {
-                bn = new Broadcast('nsx_notify');
-                bn.on(m => { if (m?.data?.type === 'unreadCount' && m.data.counts) onCounts(m.data.counts); });
-                bn.task(async () => {
-                    const r = await fetch('/api/notification/unread-count', { credentials: 'include' });
-                    if (!r.ok) throw 0;
-                    const d = await r.json();
-                    if (d?.success && d.unreadCount) return { type: 'unreadCount', counts: d.unreadCount, timestamp: Date.now() };
-                    throw 0;
-                }, 5000);
-            } catch (err) { /* 轮询不可用时仅保留首次加载 */ }
-            // 切回本页时由本页接管轮询并立即刷新；从帖子按返回键回来（往返缓存恢复）时也立即刷新，未读状态与服务器一致
-            document.addEventListener('visibilitychange', () => {
-                if (document.hidden) return;
-                if (bn) { try { localStorage.setItem(bn.KEY, bn.myId); bn._up(); } catch (err) { /* 存储不可用时沿用原分配 */ } }
-                loadLists();
-            });
+            // 未读数来自全站共用的轮询（nsxUnreadBus，每 5 秒一次）
+            nsxUnreadBus()?.on(m => { if (m?.data?.type === 'unreadCount' && m.data.counts) onCounts(m.data.counts); });
+            // 切回本页时立即刷新；从帖子按返回键回来（往返缓存恢复）时也立即刷新，未读状态与服务器一致
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) loadLists(); });
             window.addEventListener('pageshow', e => { if (e.persisted) loadLists(); });
             // 在脚本设置里删除了本地记录后，按接口最新数据 + 剩余记录重新显示
             window.addEventListener('nsx-nl-history-changed', () => { loadLists(); });
         });
     }
 
+    // 右上角新通知弹窗（液态玻璃卡片）：有新的 @我 / 回复主题 / 私信 / 系统通知时在右上角弹出，
+    // 最多同时显示 4 条，悬停暂停倒计时，左上角关闭，2 条以上显示「全部清除」。
+    // 停留时间在 脚本设置 → 通知中心 → 停留时间 里选：常驻 / 10s / 30s / 60s
+    const NSX_PUSH_CSS = `
+.nsx-np-stack{--np-bg:linear-gradient(135deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.28) 48%,rgba(255,255,255,.44) 100%);--np-bg-h:linear-gradient(135deg,rgba(255,255,255,.74) 0%,rgba(255,255,255,.4) 48%,rgba(255,255,255,.56) 100%);--np-pill:rgba(255,255,255,.46);--np-rim:rgba(255,255,255,.52);--np-spec:inset 0 .5px 0 rgba(255,255,255,.85),inset 0 -.5px 0 rgba(15,23,42,.05);--np-sh:0 18px 40px -10px rgba(15,23,42,.16),0 4px 12px -2px rgba(56,189,248,.12),0 0 0 .5px rgba(15,23,42,.06);--np-sh-h:0 24px 48px -10px rgba(15,23,42,.22),0 6px 16px -2px rgba(56,189,248,.18),0 0 0 .5px rgba(15,23,42,.08);--np-glare:rgba(255,255,255,.58);--np-ink:#0f172a;--np-ink2:#475569;--np-ink3:#64748b;--np-spring:cubic-bezier(.22,1,.36,1);position:fixed;top:16px;right:16px;z-index:2147483000;width:286px;max-width:calc(100vw - 28px);display:flex;flex-direction:column;gap:8px;pointer-events:none;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.nsx-np-stack:empty{display:none}
+html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(135deg,rgba(255,255,255,.16) 0%,rgba(24,32,48,.44) 48%,rgba(255,255,255,.08) 100%);--np-bg-h:linear-gradient(135deg,rgba(255,255,255,.22) 0%,rgba(30,40,60,.54) 48%,rgba(255,255,255,.12) 100%);--np-pill:rgba(30,38,56,.56);--np-rim:rgba(255,255,255,.16);--np-spec:inset 0 .5px 0 rgba(255,255,255,.24),inset 0 -.5px 0 rgba(0,0,0,.35);--np-sh:0 22px 48px -10px rgba(0,0,0,.65),0 6px 18px rgba(10,132,255,.12),0 0 0 .5px rgba(255,255,255,.08);--np-sh-h:0 28px 56px -10px rgba(0,0,0,.76),0 8px 22px rgba(10,132,255,.18),0 0 0 .5px rgba(255,255,255,.14);--np-glare:rgba(255,255,255,.22);--np-ink:#f8fafc;--np-ink2:#cbd5e1;--np-ink3:#94a3b8}
+.nsx-np-card{position:relative;box-sizing:border-box;pointer-events:auto;padding:10px 14px;border-radius:20px;background:var(--np-bg);backdrop-filter:blur(24px) saturate(215%) brightness(1.04);-webkit-backdrop-filter:blur(24px) saturate(215%) brightness(1.04);border:.5px solid var(--np-rim);box-shadow:var(--np-sh),var(--np-spec);cursor:pointer;transform-origin:top right;transition:transform .24s var(--np-spring),background .2s ease,box-shadow .24s var(--np-spring),opacity .22s ease;animation:nsx-np-in .42s var(--np-spring) backwards}
+.nsx-np-card:hover{background:var(--np-bg-h);box-shadow:var(--np-sh-h),var(--np-spec);transform:translateY(-1.5px) scale(1.01)}
+.nsx-np-card.leaving{opacity:0;transform:translateX(36px) scale(.95);pointer-events:none}
+.nsx-np-card[data-type="reply"]{--c:#007aff;--g:#007aff80}
+.nsx-np-card[data-type="atMe"]{--c:#ff9500;--g:#ff950080}
+.nsx-np-card[data-type="message"]{--c:#34c759;--g:#34c75980}
+.nsx-np-card[data-type="system"]{--c:#5856d6;--g:#5856d680}
+html.dark .nsx-np-card[data-type="reply"],body.dark-layout .nsx-np-card[data-type="reply"]{--c:#0a84ff}
+html.dark .nsx-np-card[data-type="atMe"],body.dark-layout .nsx-np-card[data-type="atMe"]{--c:#ff9f0a}
+html.dark .nsx-np-card[data-type="message"],body.dark-layout .nsx-np-card[data-type="message"]{--c:#30d158}
+html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-type="system"]{--c:#818cf8}
+@keyframes nsx-np-in{from{opacity:0;transform:translateX(42px) scale(.94)}to{opacity:1;transform:none}}
+.nsx-np-glare{position:absolute;inset:0;border-radius:19px;pointer-events:none;overflow:hidden;z-index:0}
+.nsx-np-glare::before{content:"";position:absolute;inset:0;background:radial-gradient(180px circle at var(--mx,20%) var(--my,15%),var(--np-glare),transparent 68%);opacity:.85}
+.nsx-np-glare::after{content:"";position:absolute;top:0;left:12%;right:12%;height:.5px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.78),transparent);opacity:.55}
+.nsx-np-close{position:absolute;top:-7px;left:-7px;z-index:3;box-sizing:border-box;width:22px;height:22px;margin:0;padding:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:var(--np-pill);color:var(--np-ink2);border:.5px solid var(--np-rim);box-shadow:0 3px 10px rgba(15,23,42,.16),var(--np-spec);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);opacity:0;transform:scale(.82);transition:opacity .16s ease,transform .18s var(--np-spring),color .15s ease;cursor:pointer}
+.nsx-np-close svg{width:10px;height:10px}
+.nsx-np-card:hover .nsx-np-close,.nsx-np-close:focus-visible{opacity:1;transform:scale(1)}
+.nsx-np-close:hover{color:var(--np-ink)}
+@media (hover:none){.nsx-np-close{opacity:1;transform:scale(1)}}
+.nsx-np-row{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nsx-np-head{display:flex;align-items:center;gap:8px;min-width:0}
+.nsx-np-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;background:var(--c);box-shadow:0 0 8px var(--g)}
+.nsx-np-tag{font-size:13.5px;font-weight:600;line-height:1.4;color:var(--np-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nsx-np-time{flex-shrink:0;font-size:11px;line-height:1.4;color:var(--np-ink3);font-variant-numeric:tabular-nums}
+.nsx-np-sub{margin-top:4px}
+.nsx-np-body{min-width:0;margin:0;font-size:12px;line-height:1.5;color:var(--np-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nsx-np-chev{width:14px;height:14px;flex-shrink:0;color:var(--np-ink3);opacity:0;transition:opacity .15s}
+.nsx-np-card:hover .nsx-np-chev{opacity:.7}
+.nsx-np-prog{position:absolute;left:14px;right:14px;bottom:0;height:2px;border-radius:999px;overflow:hidden;opacity:.55}
+.nsx-np-bar{width:100%;height:100%;border-radius:999px;background:var(--c);transform-origin:left center}
+.nsx-np-clear{pointer-events:auto;align-self:flex-end;margin:0;padding:5px 12px;border-radius:999px;font:inherit;font-size:12px;font-weight:500;line-height:1.4;color:var(--np-ink2);background:var(--np-bg);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:.5px solid var(--np-rim);box-shadow:0 6px 18px rgba(15,23,42,.1),var(--np-spec);cursor:pointer;transition:transform .15s var(--np-spring),color .15s ease;animation:nsx-np-in .3s var(--np-spring) backwards}
+.nsx-np-clear:hover{color:var(--np-ink);background:var(--np-pill);transform:scale(1.02)}
+`;
+    function startNoticePush() {
+        // 通知中心页本身会实时刷新列表，不再弹窗
+        if (location.pathname.startsWith('/notification') || !document.body) return;
+        const win = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+        const acct = Number(win.__config__?.user?.member_id) || null;
+        if (!acct) return;
+        const cfg = () => { try { return (GM_getValue('settings', null) || {}).notice_push || {}; } catch (e) { return {}; } };
+        if (cfg().enabled === false) return;
+        // 停留时间（毫秒），0 为常驻
+        const stayMs = () => { const v = Number(cfg().stay ?? 30); return v > 0 ? v * 1000 : 0; };
+        addStyle('nsx-np-style', NSX_PUSH_CSS);
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const MD_LINK = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+        const TAGS = { reply: '回复主题', atMe: '@我提醒', message: '新私信', system: '系统通知' };
+        const PATHS = { atMe: 'at-me', reply: 'reply-to-me' };
+        const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+        const CHEV = '<svg class="nsx-np-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+        const ago = t => {
+            const s = (Date.now() - t) / 1000;
+            if (s < 60) return '刚刚';
+            if (s < 3600) return `${Math.floor(s / 60)}分钟前`;
+            const d = new Date(t);
+            return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+        };
+
+        const stack = document.createElement('div');
+        stack.className = 'nsx-np-stack';
+        stack.setAttribute('aria-live', 'polite');
+        stack.setAttribute('aria-label', '新通知');
+        document.body.appendChild(stack);
+        const MAX = 4;
+        let list = [];
+        const timers = new Map();
+        const cardOf = key => [...stack.querySelectorAll('.nsx-np-card')].find(c => c.dataset.key === key);
+        const syncPill = () => {
+            let pill = stack.querySelector('.nsx-np-clear');
+            if (list.length >= 2) {
+                if (!pill) { pill = document.createElement('button'); pill.type = 'button'; pill.className = 'nsx-np-clear'; stack.prepend(pill); }
+                pill.textContent = `全部清除 (${list.length})`;
+            } else pill?.remove();
+        };
+        // 倒计时与进度条：悬停时暂停，移开后按剩余时间继续
+        const setBar = (key, ms, run) => {
+            const bar = cardOf(key)?.querySelector('.nsx-np-bar'), total = stayMs();
+            if (!bar || !total) return;
+            bar.style.transition = 'none';
+            bar.style.transform = `scaleX(${ms / total})`;
+            if (!run) return;
+            bar.getBoundingClientRect();
+            bar.style.transition = `transform ${ms}ms linear`;
+            bar.style.transform = 'scaleX(0)';
+        };
+        const startTimer = (key, ms) => {
+            if (!stayMs()) return;
+            clearTimeout(timers.get(key)?.to);
+            timers.set(key, { to: setTimeout(() => dismiss(key), ms), start: Date.now(), left: ms });
+            setBar(key, ms, true);
+        };
+        const pause = key => {
+            const t = timers.get(key);
+            if (!t || t.to == null) return;
+            clearTimeout(t.to);
+            const left = Math.max(400, t.left - (Date.now() - t.start));
+            timers.set(key, { to: null, start: Date.now(), left });
+            setBar(key, left, false);
+        };
+        const resume = key => { const t = timers.get(key); if (t && t.to == null) startTimer(key, t.left); };
+        let bn = null;
+        const dismiss = (key, share = true) => {
+            if (!list.some(n => n.key === key)) return;
+            clearTimeout(timers.get(key)?.to);
+            timers.delete(key);
+            list = list.filter(n => n.key !== key);
+            const card = cardOf(key);
+            if (card) { card.classList.add('leaving'); setTimeout(() => card.remove(), 220); }
+            syncPill();
+            // 其他标签页里的同一条也一起关掉
+            if (share) bn?.send({ type: 'np-dismiss', keys: [key] });
+        };
+        const push = n => {
+            if (list.some(x => x.key === n.key)) return;
+            list.unshift(n);
+            const card = document.createElement('article');
+            card.className = 'nsx-np-card';
+            card.dataset.key = n.key;
+            card.dataset.type = n.type;
+            card.setAttribute('role', 'status');
+            card.innerHTML = `<span class="nsx-np-glare" aria-hidden="true"></span>
+                <button type="button" class="nsx-np-close" aria-label="关闭通知" title="关闭">${X}</button>
+                <div class="nsx-np-row"><div class="nsx-np-head"><span class="nsx-np-dot" aria-hidden="true"></span><span class="nsx-np-tag">${TAGS[n.type]}</span></div><span class="nsx-np-time" data-t="${n.t}">${ago(n.t)}</span></div>
+                <div class="nsx-np-row nsx-np-sub"><p class="nsx-np-body" title="${esc(n.body)}">${esc(n.body)}</p>${CHEV}</div>
+                ${stayMs() ? '<div class="nsx-np-prog"><div class="nsx-np-bar"></div></div>' : ''}`;
+            card.addEventListener('mouseenter', () => pause(n.key));
+            card.addEventListener('mouseleave', () => { card.style.removeProperty('--mx'); card.style.removeProperty('--my'); resume(n.key); });
+            card.addEventListener('mousemove', e => {
+                const r = card.getBoundingClientRect();
+                card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+                card.style.setProperty('--my', `${e.clientY - r.top}px`);
+            });
+            stack.insertBefore(card, stack.querySelector('.nsx-np-card'));
+            // 超过 4 条时收起最早的一条
+            while (list.length > MAX) dismiss(list[list.length - 1].key, false);
+            syncPill();
+            startTimer(n.key, stayMs());
+        };
+        const open = n => {
+            dismiss(n.key);
+            // @我 / 回复主题：点开即标为已读，与通知中心一致
+            if (PATHS[n.type]) {
+                fetch(`/api/notification/${PATHS[n.type]}/markViewed`, {
+                    method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include', keepalive: true,
+                    body: JSON.stringify(n.type === 'atMe' ? { atMe: [n.id] } : { replys: [n.id] })
+                }).catch(() => { });
+            }
+            location.href = n.href;
+        };
+        stack.addEventListener('click', e => {
+            if (e.target.closest('.nsx-np-clear')) { [...list].forEach(n => dismiss(n.key)); return; }
+            const card = e.target.closest('.nsx-np-card');
+            if (!card) return;
+            if (e.target.closest('.nsx-np-close')) { e.stopPropagation(); dismiss(card.dataset.key); return; }
+            const n = list.find(x => x.key === card.dataset.key);
+            if (n) open(n);
+        });
+        // 「刚刚」「N分钟前」每 30 秒更新一次
+        setInterval(() => {
+            if (!list.length) return;
+            stack.querySelectorAll('.nsx-np-time').forEach(t => { t.textContent = ago(Number(t.dataset.t)); });
+        }, 30000);
+
+        // 新通知检测：记下每类已提醒过的最大 ID（存在 localStorage，翻页、多标签页都不会重复弹）；
+        // 第一次运行只记录、不弹，避免把以前的未读一下子全弹出来
+        const SEEN_KEY = 'nsx-np-seen';
+        const readSeen = () => { try { const s = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); return s && s.acct === acct ? s : null; } catch (e) { return null; } };
+        const writeSeen = s => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch (e) { /* 存储不可用时忽略 */ } };
+        const getJson = async url => { const r = await fetch(url, { credentials: 'include' }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+        const maxId = arr => arr.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0);
+        let busy = false;
+        const check = async counts => {
+            const key = ['atMe', 'reply', 'message'].map(k => Number(counts?.[k]) || 0).join(',');
+            const prev = readSeen();
+            // 未读数没变就不拉列表
+            if (busy || (prev && prev.key === key)) return;
+            busy = true;
+            try {
+                const need = k => !prev || Number(counts?.[k]) > 0;
+                const [a, r, m] = await Promise.all([
+                    need('atMe') ? getJson('/api/notification/at-me/list').catch(() => null) : null,
+                    need('reply') ? getJson('/api/notification/reply-to-me/list').catch(() => null) : null,
+                    need('message') ? getJson('/api/notification/message/list').catch(() => null) : null
+                ]);
+                const seen = prev || { acct, atMe: 0, reply: 0, message: 0 };
+                const out = [];
+                const take = (tab, arr, isNew, mk) => {
+                    if (!Array.isArray(arr)) return;
+                    const last = seen[tab] || 0;
+                    seen[tab] = Math.max(last, maxId(arr));
+                    if (prev) arr.filter(x => Number(x.id) > last && isNew(x)).forEach(x => out.push(mk(x)));
+                };
+                const post = (tab, x, verb) => ({
+                    key: `${tab}:${x.id}`, type: tab, id: x.id, t: new Date(x.created_at).getTime() || Date.now(),
+                    body: `${x.commenter_name || '未知用户'} ${verb}${x.title ? '：' + x.title : ''}`,
+                    href: `/post-${x.post_id}-${Math.ceil((x.floor_id || 1) / 10)}#${x.floor_id}`
+                });
+                if (a?.success) take('atMe', a.data, x => x.viewed !== 1, x => post('atMe', x, '在评论中提到了你'));
+                if (r?.success) take('reply', r.data, x => x.viewed !== 1, x => post('reply', x, '回复了你的帖子'));
+                if (m?.success) take('message', m.msgArray, x => x.sender_id !== acct && x.viewed !== 1, x => {
+                    const name = x.sender_name || '未知用户', sys = name === '系统通知';
+                    const text = String(x.content || '').replace(MD_LINK, '$1').replace(/\s+/g, ' ').trim();
+                    return {
+                        key: `message:${x.id}`, type: sys ? 'system' : 'message', id: x.id, t: new Date(x.created_at).getTime() || Date.now(),
+                        body: sys ? text : `${name}：${text}`, href: `/notification#/message?mode=talk&to=${x.sender_id}`
+                    };
+                });
+                seen.key = key;
+                writeSeen(seen);
+                // 按时间从旧到新推入，最新的在最上面；一次最多 4 条
+                if (out.length) bn?.send({ type: 'np-push', items: out.sort((p, q) => p.t - q.t).slice(-MAX) });
+            } finally { busy = false; }
+        };
+        // 未读数来自全站共用的轮询（nsxUnreadBus，每 5 秒一次）；只有负责轮询的标签页去拉列表，
+        // 新通知再广播给所有标签页
+        bn = nsxUnreadBus();
+        bn?.on(msg => {
+            const d = msg?.data;
+            if (d?.type === 'unreadCount' && d.counts && bn.active) check(d.counts).catch(() => { });
+            else if (d?.type === 'np-push' && Array.isArray(d.items)) d.items.forEach(push);
+            else if (d?.type === 'np-dismiss' && Array.isArray(d.keys)) d.keys.forEach(k => dismiss(k, false));
+        });
+    }
+
+    // 全站共用的未读数轮询：每 5 秒查一次，多个标签页只由一个（最近切到前台的）轮询，页面不可见时暂停、失败时退避；
+    // 结果广播给所有标签页，供侧栏「通知」数字、通知中心列表、右上角通知推送使用
+    let nsxUnreadBusIns;
+    function nsxUnreadBus() {
+        if (nsxUnreadBusIns !== undefined) return nsxUnreadBusIns;
+        const win = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+        if (!win.__config__?.user?.member_id) return (nsxUnreadBusIns = null);
+        try {
+            const bn = new Broadcast('nsx_notify');
+            bn.task(async () => {
+                const r = await fetch('/api/notification/unread-count', { credentials: 'include' });
+                if (!r.ok) throw 0;
+                const d = await r.json();
+                if (d?.success && d.unreadCount) return { type: 'unreadCount', counts: d.unreadCount, timestamp: Date.now() };
+                throw 0;
+            }, 5000);
+            // 切回本页时由本页接管轮询
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) return;
+                try { localStorage.setItem(bn.KEY, bn.myId); bn._up(); } catch (e) { /* 存储不可用时沿用原分配 */ }
+            });
+            nsxUnreadBusIns = bn;
+        } catch (e) { nsxUnreadBusIns = null; }
+        return nsxUnreadBusIns;
+    }
+    // 侧栏用户卡片里的「通知 N」随未读数实时更新（N = @我 + 回复 + 私信）
+    function startUnreadSidebar() {
+        nsxUnreadBus()?.on(m => {
+            const c = m?.data?.type === 'unreadCount' && m.data.counts;
+            if (!c) return;
+            const total = ['atMe', 'reply', 'message'].reduce((s, k) => s + (Number(c[k]) || 0), 0);
+            document.querySelectorAll('a[href="/notification"]').forEach(a => {
+                const spans = a.querySelectorAll(':scope > span');
+                if (spans.length < 2 || !/^\s*通知/.test(spans[0].textContent)) return;
+                const n = spans[spans.length - 1];
+                if (n.textContent !== String(total)) n.textContent = String(total);
+            });
+        });
+    }
+
     function start() {
         startNoticeCenter();
+        startNoticePush();
+        startUnreadSidebar();
         const isMobileClient = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.matchMedia?.("(hover: none) and (pointer: coarse)")?.matches;
         if (isMobileClient) document.documentElement.classList.add("nsx-mobile");
 
@@ -6500,7 +6784,7 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
         addScript("nsx-hljs-onload", `(()=>{const r=()=>{if(window.hljs&&typeof hljs.highlightAll==="function")hljs.highlightAll()};document.readyState==="complete"?r():window.addEventListener("load",r,{once:true})})()`);
 
         // 加载模块
-        const mods = /* #__PURE__ */ Object.assign({ "./features/autoJump.js": __vite_glob_0_0, "./features/autoLoading.js": __vite_glob_0_1, "./features/callout.js": __vite_glob_0_5, "./features/codeHighlight.js": __vite_glob_0_6, "./features/commentShortcut.js": __vite_glob_0_7, "./features/darkMode.js": __vite_glob_0_8, "./features/history.js": __vite_glob_0_9, "./features/imageSlide.js": __vite_glob_0_10, "./features/instantPage.js": __vite_glob_0_11, "./features/levelTag.js": __vite_glob_0_12, "./features/menus.js": __vite_glob_0_13, "./features/quickComment.js": __vite_glob_0_14, "./features/aiComment.js": __vite_glob_0_15, "./features/signIn.js": __vite_glob_0_16, "./features/signinTips.js": __vite_glob_0_17, "./features/smoothScroll.js": __vite_glob_0_18, "./features/visitedColor.js": __vite_glob_0_20, "./features/timeChinese.js": __vite_glob_0_21, "./features/emailNavLink.js": __vite_glob_0_22 });
+        const mods = /* #__PURE__ */ Object.assign({ "./features/autoJump.js": __vite_glob_0_0, "./features/autoLoading.js": __vite_glob_0_1, "./features/callout.js": __vite_glob_0_5, "./features/codeHighlight.js": __vite_glob_0_6, "./features/commentShortcut.js": __vite_glob_0_7, "./features/darkMode.js": __vite_glob_0_8, "./features/history.js": __vite_glob_0_9, "./features/imageSlide.js": __vite_glob_0_10, "./features/instantPage.js": __vite_glob_0_11, "./features/menus.js": __vite_glob_0_13, "./features/quickComment.js": __vite_glob_0_14, "./features/aiComment.js": __vite_glob_0_15, "./features/signIn.js": __vite_glob_0_16, "./features/signinTips.js": __vite_glob_0_17, "./features/smoothScroll.js": __vite_glob_0_18, "./features/visitedColor.js": __vite_glob_0_20, "./features/timeChinese.js": __vite_glob_0_21, "./features/emailNavLink.js": __vite_glob_0_22 });
         Object.values(mods).forEach(m => {
             const mod = m?.default;
             if (!mod) return;
@@ -6516,6 +6800,19 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
                 notice_center: {
                     label: "通知中心", group: "🔔 通知中心",
                     fields: { new_style: { type: "SWITCH", label: "新风格" }, grouped: { type: "SWITCH", label: "按主题聚合" }, memory: { type: "SWITCH", label: "本地记忆" } }
+                }
+            }
+        });
+        // 通知推送设置（单独一张卡片，标题栏开关控制启用；功能在 startNoticePush 里读取）
+        define({
+            id: "noticePush",
+            order: 205,
+            cfg: { notice_push: { enabled: true, stay: 30 } },
+            meta: {
+                notice_push: {
+                    label: "通知推送", group: "🔔 通知中心",
+                    // 停留时间由 buildNoticePushTools 生成滑块
+                    hidden: ["stay"]
                 }
             }
         });
@@ -7113,7 +7410,7 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
             id: "inlineUserInfo",
             deps: ["ui"],
             order: 390,
-            cfg: { card_appearance: { trigger: "hover", frost: 30 }, badge_appearance: { list_style: "lavender-glass", post_style: "lavender-glass", show_list: true, show_post: true }, inline_user_info: { enabled: true, show_op: true, show_cmt: true, show_list: true, simple_lv_style: false, simple_lv_color: "rgba(0, 206, 209, 1)" } },
+            cfg: { card_appearance: { trigger: "hover", frost: 30 }, badge_appearance: { list_style: "lavender-glass", post_style: "lavender-glass", show_list: true, show_post: true }, inline_user_info: { enabled: true, show_op: true, show_cmt: true, show_list: true } },
             meta: {
                 card_appearance: {
                     label: "名片卡外观", group: "🎨 视觉美化",
