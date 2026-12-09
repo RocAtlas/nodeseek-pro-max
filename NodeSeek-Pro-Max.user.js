@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.1.0
+// @version      2.1.1
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6665,7 +6665,9 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
         const readSeen = () => { try { const s = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); return s && s.acct === acct ? s : null; } catch (e) { return null; } };
         const writeSeen = s => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch (e) { /* 存储不可用时忽略 */ } };
         const getJson = async url => { const r = await fetch(url, { credentials: 'include' }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
-        const maxId = arr => arr.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0);
+        // 私信列表每行是一个对话，最新一条消息的 ID 在 max_id 里；@我 / 回复用 id
+        const idOf = x => Number(x.max_id ?? x.id) || 0;
+        const maxId = arr => arr.reduce((m, x) => Math.max(m, idOf(x)), 0);
         let busy = false;
         const check = async counts => {
             const key = ['atMe', 'reply', 'message'].map(k => Number(counts?.[k]) || 0).join(',');
@@ -6686,7 +6688,7 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
                     if (!Array.isArray(arr)) return;
                     const last = seen[tab] || 0;
                     seen[tab] = Math.max(last, maxId(arr));
-                    if (prev) arr.filter(x => Number(x.id) > last && isNew(x)).forEach(x => out.push(mk(x)));
+                    if (prev) arr.filter(x => idOf(x) > last && isNew(x)).forEach(x => out.push(mk(x)));
                 };
                 const post = (tab, x, verb) => ({
                     key: `${tab}:${x.id}`, type: tab, id: x.id, t: new Date(x.created_at).getTime() || Date.now(),
@@ -6699,7 +6701,7 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
                     const name = x.sender_name || '未知用户', sys = name === '系统通知';
                     const text = String(x.content || '').replace(MD_LINK, '$1').replace(/\s+/g, ' ').trim();
                     return {
-                        key: `message:${x.id}`, type: sys ? 'system' : 'message', id: x.id, t: new Date(x.created_at).getTime() || Date.now(),
+                        key: `message:${idOf(x)}`, type: sys ? 'system' : 'message', id: idOf(x), t: new Date(x.created_at).getTime() || Date.now(),
                         body: sys ? text : `${name}：${text}`, href: `/notification#/message?mode=talk&to=${x.sender_id}`
                     };
                 });
