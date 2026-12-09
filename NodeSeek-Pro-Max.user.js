@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.2.4
+// @version      2.3.0
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -343,6 +343,26 @@
         return grp;
     }
 
+    // 移动端分类导航里「邮箱」（没有邮箱入口时为 DF / DeepFlood）后面的按钮位，放脚本设置和「工具」按钮
+    function navToolsSlot() {
+        if (!document.documentElement.classList.contains('nsx-mobile')) return null;
+        const after = document.getElementById('nsx-email-nav') ||
+            [...document.querySelectorAll('header a')].find(a => ['DF', 'DeepFlood'].includes(a.textContent.trim()));
+        if (!after) return null;
+        let slot = document.getElementById('nsx-nav-tools');
+        if (!slot) {
+            slot = document.createElement('span');
+            slot.id = 'nsx-nav-tools';
+            addStyle('nsx-nav-tools-style', `
+                #nsx-nav-tools{display:inline-flex;align-items:center;gap:2px;margin-left:10px;vertical-align:middle}
+                #nsx-nav-tools>#nsx-desktop-settings.nsx-settings-in-nav{margin:0;padding:4px 6px}
+                #nsx-nav-tools>#nsx-mobile-tools-button{display:inline-grid!important;place-items:center;width:auto;height:auto;padding:4px 6px;margin:0;border:0!important;background:transparent;color:inherit;cursor:pointer}
+            `);
+        }
+        if (slot.previousElementSibling !== after) after.after(slot);
+        return slot;
+    }
+
     let mobileTools;
     function registerMobileTool(key, label, group, open, close) {
         if (!mobileTools) {
@@ -452,7 +472,13 @@
         const next = order.slice(order.indexOf(key) + 1).map(name => tools.get(name)?.tab).find(Boolean);
         if (next) next.before(tab);
         else tabs.append(tab);
-        group.append(button);
+        // 移动端放到分类导航「邮箱」后面（紧跟脚本设置按钮），找不到时仍放顶栏图标组
+        const slot = navToolsSlot();
+        if (slot) {
+            const settings = document.getElementById('nsx-desktop-settings');
+            if (settings?.parentElement === slot) settings.after(button);
+            else slot.append(button);
+        } else group.append(button);
     }
 
     /* Bundled CSS: Layui 2.10.3 and Highlight.js 11.9.0 Atom One themes.
@@ -3466,6 +3492,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             const mount = () => {
                 const theme = document.querySelector("#nsk-head .color-theme-switcher");
                 if (mobileClient) {
+                    // 移动端：脚本设置和「工具」按钮放到分类导航里「邮箱」后面，顶栏留给灵动岛
+                    const slot = navToolsSlot();
+                    if (slot) {
+                        trigger.classList.add("nsx-settings-in-nav");
+                        if (slot.firstElementChild !== trigger) slot.prepend(trigger);
+                        const tools = document.getElementById("nsx-mobile-tools-button");
+                        if (tools && tools.previousElementSibling !== trigger) trigger.after(tools);
+                        return;
+                    }
                     // 移动端：放进顶栏图标组，紧挨在「工具」按钮（三横线）左边
                     const group = ensureIconGroup();
                     if (group) {
