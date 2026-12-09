@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.2.1
+// @version      2.2.2
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6508,12 +6508,12 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
 :is(html.dark,body.dark-layout) :is(.nsx-np-card,.nsx-np-dot)[data-type="message"]{--c:#30d158}
 :is(html.dark,body.dark-layout) :is(.nsx-np-card,.nsx-np-dot)[data-type="system"]{--c:#818cf8}
 .nsx-np-stack.nsx-np-isl{left:0;right:0;width:auto;max-width:none;align-items:center}
-.nsx-di{position:relative;pointer-events:auto;box-sizing:border-box;overflow:hidden;cursor:pointer;color:var(--np-ink);background:var(--np-bg);backdrop-filter:blur(24px) saturate(215%) brightness(1.04);-webkit-backdrop-filter:blur(24px) saturate(215%) brightness(1.04);border:.5px solid var(--np-rim);box-shadow:var(--np-sh),var(--np-spec);width:136px;height:34px;border-radius:18px;transform-origin:top center;transition:width .45s cubic-bezier(.22,1.2,.36,1),height .45s cubic-bezier(.22,1.2,.36,1),border-radius .45s,opacity .25s,transform .45s cubic-bezier(.22,1.2,.36,1);-webkit-tap-highlight-color:transparent}
+.nsx-di{position:relative;pointer-events:auto;box-sizing:border-box;overflow:hidden;cursor:pointer;color:var(--np-ink);background:var(--np-bg);backdrop-filter:blur(24px) saturate(215%) brightness(1.04);-webkit-backdrop-filter:blur(24px) saturate(215%) brightness(1.04);border:.5px solid var(--np-rim);box-shadow:var(--np-sh),var(--np-spec);width:112px;height:28px;border-radius:15px;transform-origin:top center;transition:width .45s cubic-bezier(.22,1.2,.36,1),height .45s cubic-bezier(.22,1.2,.36,1),border-radius .45s,opacity .25s,transform .45s cubic-bezier(.22,1.2,.36,1);-webkit-tap-highlight-color:transparent}
 .nsx-di[data-state="off"]{opacity:0;transform:translateY(-8px) scale(.6);pointer-events:none}
 .nsx-di[data-state="banner"],.nsx-di[data-state="list"]{width:min(360px,calc(100vw - 24px));border-radius:24px}
 .nsx-di::after{content:"";position:absolute;top:0;left:14%;right:14%;height:.5px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);pointer-events:none}
 .nsx-di-in{transition:opacity .18s}
-.nsx-di-c{height:34px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;white-space:nowrap}
+.nsx-di-c{width:max-content;height:28px;padding:0 11px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
 .nsx-di-b,.nsx-di-item{padding:11px 16px}
 .nsx-di-item+.nsx-di-item{border-top:.5px solid rgba(15,23,42,.08)}
 :is(html.dark,body.dark-layout) .nsx-di-item+.nsx-di-item{border-top-color:rgba(255,255,255,.08)}
@@ -6615,6 +6615,8 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 if (diState !== 'off') inner.innerHTML = diHtml();
                 inner.style.opacity = '1';
                 di.style.height = diState === 'off' ? '' : `${inner.scrollHeight}px`;
+                // 小胶囊宽度跟着文字走（左右只留 11px），横幅和列表仍用 CSS 里的宽度
+                di.style.width = diState === 'compact' ? `${inner.firstElementChild.offsetWidth + 1}px` : '';
             }, s === 'off' ? 260 : 140);
         };
         const syncPill = () => {
