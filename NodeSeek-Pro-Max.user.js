@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.4.1
+// @version      2.5.1
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -2162,7 +2162,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         ]],
         ["评论与发帖", [
             ["comment_tree", "评论树与预显示", "楼中楼 省流 加载评论"], ["loading_comment", "评论瀑布流", "自动加载下一页"],
-            ["floor_quick_reply", "楼层快回", "快捷回复 预设"], ["quick_comment", "编辑器快捷评论", "快捷回复"],
+            ["floor_quick_reply", "楼层快回", "快捷回复 预设"], ["quick_comment", "编辑器快捷评论", "悬浮评论按钮"],
             ["comment_shortcut", "Ctrl+Enter 发送回复", "快捷键"], ["reply_stay_floor", "回复后停留原楼层"],
             ["image_upload", "图片上传（NodeImage）", "图床"], ["ai_comment", "AI 发帖润色", "AI美化"]
         ]],
@@ -3558,48 +3558,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             let open = false;
             addStyle("nsx-quick-reply", `
 .mde-toolbar > .sep{width:2px !important;height:20px !important;background:#e5e7eb !important;margin:0 6px !important;flex-shrink:0 !important;display:inline-block !important}
-.nsx-quick-reply-wrap{position:relative;display:inline-flex;align-items:center}
-.nsx-quick-reply-btn{height:auto;line-height:1;border:none;background:transparent;color:var(--text-color,#333);padding:0;cursor:pointer;font-size:12px;display:flex;align-items:center;gap:4px}
-.nsx-quick-reply-btn:hover{color:#1677ff}
-.nsx-quick-reply-menu{position:absolute;left:0;top:36px;z-index:1002;min-width:280px;max-width:min(500px,88vw);background:var(--bg-color,#fff);border:1px solid var(--border-color,#e5e7eb);border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.12);padding:8px;display:none}
-.nsx-quick-reply-menu.show{display:block}
-.nsx-quick-reply-tabs-wrap{display:flex;align-items:flex-start;gap:6px;padding-bottom:11px;margin-bottom:6px;border-bottom:1px solid #eee}
-.nsx-quick-reply-tabs{flex:1;display:flex;gap:6px;overflow:auto hidden;scrollbar-width:thin;overflow-y:hidden}
-.nsx-quick-reply-tab{flex:0 0 calc((100% - 12px)/3);max-width:calc((100% - 12px)/3);border:1px solid #e4e6eb;background:#fff;border-radius:999px;padding:3px 8px;cursor:pointer;font-size:12px;white-space:nowrap;overflow:hidden;text-align:center;display:flex;align-items:center;justify-content:center;gap:6px}
-.nsx-quick-reply-tab .nsx-quick-reply-tab-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.nsx-quick-reply-tab .nsx-quick-reply-tab-del{flex:0 0 auto;border:0;background:transparent;color:#999;cursor:pointer;line-height:1;padding:0 2px;font-size:12px}
-.nsx-quick-reply-tab .nsx-quick-reply-tab-del:hover{color:#ff4d4f}
-.nsx-quick-reply-tab.active{background:#1677ff;color:#fff;border-color:#1677ff}
-.nsx-quick-reply-tab.active .nsx-quick-reply-tab-del{color:rgba(255,255,255,.85)}
-.nsx-quick-reply-tab.active .nsx-quick-reply-tab-del:hover{color:#fff}
-.nsx-quick-reply-tab-add-fixed{flex:0 0 auto;border:1px dashed #1677ff;background:#fff;color:#1677ff;border-radius:999px;padding:3px 10px;cursor:pointer;font-size:12px;white-space:nowrap}
-.nsx-quick-reply-list{height:216px;overflow-y:auto;overflow-x:hidden;padding-right:2px}
-.nsx-quick-reply-item{display:flex;align-items:center;width:100%;text-align:left;border:0;background:transparent;color:inherit;cursor:pointer;border-radius:8px;padding:0 6px 0 10px;height:36px;box-sizing:border-box}
-.nsx-quick-reply-item .nsx-quick-reply-item-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.nsx-quick-reply-item .nsx-quick-reply-item-del{flex:0 0 auto;border:0;background:transparent;color:#999;cursor:pointer;line-height:1;padding:4px 6px;font-size:12px;border-radius:6px}
-.nsx-quick-reply-item .nsx-quick-reply-item-del:hover{color:#ff4d4f;background:rgba(255,77,79,.12)}
-.nsx-quick-reply-item:hover{background:var(--hover-color,#f3f4f6)}
-.nsx-quick-reply-empty{padding:10px;color:#999;font-size:12px}
-.nsx-quick-reply-foot{display:flex;justify-content:space-between;align-items:center;padding-top:6px;margin-top:6px;border-top:1px solid #eee}
-.nsx-quick-reply-autosend-wrap{display:flex;align-items:center;gap:4px;font-size:12px;color:#666}
-.nsx-quick-reply-autosend-check{width:14px;height:14px;cursor:pointer;accent-color:#1677ff}
-.nsx-quick-reply-autosend-label{cursor:pointer;user-select:none}
-.nsx-quick-reply-op{border:1px solid #e4e6eb;background:#fff;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:12px}
-.nsx-quick-reply-op:disabled{opacity:.45;cursor:not-allowed}
-.nsx-quick-reply-add{border:1px solid #1677ff;background:#1677ff;color:#fff;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:12px}
 .dark-layout .mde-toolbar > .sep{background:#666 !important}
-.dark-layout .nsx-quick-reply-btn:hover{color:#64b5f6}
-.dark-layout .nsx-quick-reply-menu{background:#222;border-color:#3a3a3a;box-shadow:0 8px 22px rgba(0,0,0,.35)}
-.dark-layout .nsx-quick-reply-tabs-wrap{border-bottom-color:#3a3a3a}
-.dark-layout .nsx-quick-reply-tabs{border-bottom-color:#3a3a3a}
-.dark-layout .nsx-quick-reply-tab{background:#2a2a2a;border-color:#444;color:#ddd}
-.dark-layout .nsx-quick-reply-tab.active{background:#1677ff;border-color:#1677ff;color:#fff}
-.dark-layout .nsx-quick-reply-tab-add-fixed{background:#2a2a2a;border-color:#1677ff;color:#8dbdff}
-.dark-layout .nsx-quick-reply-item .nsx-quick-reply-item-del:hover{background:rgba(255,77,79,.18)}
-.dark-layout .nsx-quick-reply-item:hover{background:#333}
-.dark-layout .nsx-quick-reply-foot{border-top-color:#3a3a3a}
-.dark-layout .nsx-quick-reply-autosend-wrap{color:#aaa}
-.dark-layout .nsx-quick-reply-op{background:#2a2a2a;border-color:#444;color:#ddd}
 `);
 
             const show = e => {
@@ -3620,8 +3579,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                 if (["引用", "回复", "编辑"].includes(e.target?.textContent)) show(e);
             }, true));
 
-            mountQuickReplyMenu();
-
             function addClose() {
                 const tb = $("#editor-body .window_header > :last-child");
                 if (!tb || $(".nsx-close-editor")) return;
@@ -3635,490 +3592,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                 }
                 cb.onclick = () => { editor.style.cssText = ""; cb.remove(); open = false; };
                 tb.after(cb);
-            }
-
-            function mountQuickReplyMenu() {
-                const bar = editor.querySelector(".mde-toolbar");
-                if (!bar || bar.querySelector(".nsx-quick-reply-wrap")) return;
-                const state = { groupIdx: 0 };
-
-                const sep = document.createElement("div");
-                const wrap = document.createElement("div");
-                wrap.className = "nsx-quick-reply-wrap toolbar-item";
-                const btn = document.createElement("span");
-                btn.className = "nsx-quick-reply-btn i-icon";
-                btn.title = "快捷回复 - NodeSeek Pro Max";
-                btn.textContent = "快捷回复";
-                const menu = document.createElement("div");
-                menu.className = "nsx-quick-reply-menu";
-
-                // 让菜单始终可见：窗口缩放/滚动时自动贴边，避免跑出视窗外
-                const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-                const placeMenu = () => {
-                    if (!menu.classList.contains("show")) return;
-
-                    // 覆盖 CSS 里的 absolute，避免父容器溢出/裁剪导致看不到
-                    menu.style.position = "fixed";
-                    menu.style.margin = "0";
-
-                    const pad = 8;
-                    const vw = window.innerWidth || document.documentElement.clientWidth || 0;
-                    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
-
-                    const bRect = btn.getBoundingClientRect();
-                    const mRect = menu.getBoundingClientRect();
-                    const w = mRect.width || Math.min(500, Math.max(280, vw * 0.88));
-                    const h = mRect.height || 320;
-
-                    let left = clamp(bRect.left, pad, Math.max(pad, vw - w - pad));
-                    let top = bRect.bottom + 6;
-
-                    // 优先显示在按钮下方；放不下就翻到上方
-                    if (top + h + pad > vh && bRect.top - 6 - h - pad >= 0) {
-                        top = bRect.top - 6 - h;
-                    }
-                    top = clamp(top, pad, Math.max(pad, vh - h - pad));
-
-                    menu.style.left = `${left}px`;
-                    menu.style.top = `${top}px`;
-                };
-
-                // 支持拖拽移动：按住标签栏区域拖动菜单
-                let dragOn = false, dragStartX = 0, dragStartY = 0, dragLeft = 0, dragTop = 0;
-                const onDragMove = (e) => {
-                    if (!dragOn) return;
-                    const pad = 8;
-                    const vw = window.innerWidth || document.documentElement.clientWidth || 0;
-                    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
-                    const r = menu.getBoundingClientRect();
-                    const nextLeft = clamp(dragLeft + (e.clientX - dragStartX), pad, Math.max(pad, vw - r.width - pad));
-                    const nextTop = clamp(dragTop + (e.clientY - dragStartY), pad, Math.max(pad, vh - r.height - pad));
-                    menu.style.left = `${nextLeft}px`;
-                    menu.style.top = `${nextTop}px`;
-                };
-                const onDragEnd = () => { dragOn = false; };
-
-                const tabsWrap = document.createElement("div");
-                tabsWrap.className = "nsx-quick-reply-tabs-wrap";
-                const tabs = document.createElement("div");
-                tabs.className = "nsx-quick-reply-tabs";
-                const addGroupTab = document.createElement("button");
-                addGroupTab.type = "button";
-                addGroupTab.className = "nsx-quick-reply-tab-add-fixed";
-                addGroupTab.textContent = "+ 分组";
-                addGroupTab.onclick = e => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    openAddGroupDialog(() => {
-                        state.groupIdx = Math.max(0, getQuickReplyGroups().length - 1);
-                        state.page = 1;
-                        renderMenu();
-                    });
-                };
-                const list = document.createElement("div");
-                list.className = "nsx-quick-reply-list";
-                const foot = document.createElement("div");
-                foot.className = "nsx-quick-reply-foot";
-                tabsWrap.append(tabs, addGroupTab);
-                menu.append(tabsWrap, list, foot);
-
-                tabsWrap.style.cursor = "move";
-                tabsWrap.addEventListener("pointerdown", (e) => {
-                    if (!menu.classList.contains("show")) return;
-                    if (e.button !== 0) return;
-                    if (e.target?.closest?.("button,input,select,textarea,a,.nsx-quick-reply-tab,.nsx-quick-reply-tab-add-fixed")) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-
-                    placeMenu();
-                    const r = menu.getBoundingClientRect();
-                    dragOn = true;
-                    dragStartX = e.clientX;
-                    dragStartY = e.clientY;
-                    dragLeft = r.left;
-                    dragTop = r.top;
-                    try { tabsWrap.setPointerCapture(e.pointerId); } catch { }
-                }, { passive: false });
-                tabsWrap.addEventListener("pointermove", onDragMove);
-                tabsWrap.addEventListener("pointerup", onDragEnd);
-                tabsWrap.addEventListener("pointercancel", onDragEnd);
-
-                const renderMenu = () => {
-                    const groups = getQuickReplyGroups();
-                    tabs.innerHTML = "";
-                    list.innerHTML = "";
-                    foot.innerHTML = "";
-                    if (!groups.length) {
-                        const empty = document.createElement("div");
-                        empty.className = "nsx-quick-reply-empty";
-                        empty.textContent = "未找到快捷回复，请先在快捷回复面板中配置。";
-                        list.appendChild(empty);
-                        const addBtn = document.createElement("button");
-                        addBtn.type = "button";
-                        addBtn.className = "nsx-quick-reply-add";
-                        addBtn.textContent = "新增";
-                        addBtn.onclick = () => openAddDialog("", () => {
-                            state.groupIdx = 0;
-                            renderMenu();
-                        });
-                        foot.appendChild(addBtn);
-                        return;
-                    }
-
-                    state.groupIdx = Math.max(0, Math.min(state.groupIdx, groups.length - 1));
-                    groups.forEach((g, i) => {
-                        // 不要在 button 里嵌套 button（浏览器行为不一致，可能导致误触发关闭）
-                        const t = document.createElement("div");
-                        t.className = `nsx-quick-reply-tab${i === state.groupIdx ? " active" : ""}`;
-                        t.setAttribute("role", "button");
-                        t.tabIndex = 0;
-
-                        const label = g.name || `分组${i + 1}`;
-                        const text = document.createElement("span");
-                        text.className = "nsx-quick-reply-tab-text";
-                        text.textContent = label;
-
-                        const del = document.createElement("span");
-                        del.className = "nsx-quick-reply-tab-del";
-                        del.title = "删除分组";
-                        del.textContent = "✕";
-                        del.setAttribute("role", "button");
-                        del.tabIndex = 0;
-                        del.onclick = (e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            const groupName = g.name || "";
-                            if (!groupName) return;
-                            const doDel = () => {
-                                let parsed = {};
-                                try { parsed = JSON.parse(localStorage.getItem("nodeseek_quick_reply") || "{}") || {}; } catch { parsed = {}; }
-                                delete parsed[groupName];
-                                localStorage.setItem("nodeseek_quick_reply", JSON.stringify(parsed));
-                                state.groupIdx = Math.max(0, Math.min(state.groupIdx, Object.keys(parsed).length - 1));
-                                renderMenu();
-                            };
-                            if (ctx.ui?.confirm) ctx.ui.confirm("确认删除?", `确定要删除分组【${groupName}】吗？（该分组下的快捷回复会一起删除）`, doDel);
-                            else if (window.confirm(`确定要删除分组【${groupName}】吗？（该分组下的快捷回复会一起删除）`)) doDel();
-                        };
-
-                        const pick = (e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            state.groupIdx = i;
-                            renderMenu();
-                        };
-                        t.onclick = pick;
-                        t.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") pick(e); };
-
-                        t.append(text, del);
-                        tabs.appendChild(t);
-                    });
-                    const curGroup = groups[state.groupIdx];
-                    const curItems = curGroup.items || [];
-                    if (!curItems.length) {
-                        const empty = document.createElement("div");
-                        empty.className = "nsx-quick-reply-empty";
-                        empty.textContent = "当前分组暂无内容，点击右下角“新增”添加。";
-                        list.appendChild(empty);
-                    }
-
-                    const curGroupName = curGroup?.name || "";
-                    curItems.forEach((item, idx) => {
-                        // 同理：避免在 button 里嵌套 button
-                        const it = document.createElement("div");
-                        it.className = "nsx-quick-reply-item";
-                        it.setAttribute("role", "button");
-                        it.tabIndex = 0;
-                        it.title = item.text;
-
-                        const text = document.createElement("span");
-                        text.className = "nsx-quick-reply-item-text";
-                        text.textContent = item.label;
-
-                        const del = document.createElement("span");
-                        del.className = "nsx-quick-reply-item-del";
-                        del.title = "删除";
-                        del.textContent = "✕";
-                        del.setAttribute("role", "button");
-                        del.tabIndex = 0;
-                        del.onclick = (e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            if (!curGroupName) return;
-                            const doDel = () => {
-                                let parsed = {};
-                                try { parsed = JSON.parse(localStorage.getItem("nodeseek_quick_reply") || "{}") || {}; } catch { parsed = {}; }
-                                const raw = parsed[curGroupName];
-                                const arr = normalizeItems(raw).map(x => ({ title: x.label, content: x.text }));
-                                arr.splice(idx, 1);
-                                parsed[curGroupName] = arr;
-                                localStorage.setItem("nodeseek_quick_reply", JSON.stringify(parsed));
-                                renderMenu();
-                            };
-                            if (ctx.ui?.confirm) ctx.ui.confirm("确认删除?", `确定要删除这条快捷回复吗？`, doDel);
-                            else if (window.confirm("确定要删除这条快捷回复吗？")) doDel();
-                        };
-
-                        it.append(text, del);
-                        const doInsert = (e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            insertReplyText(item.text);
-                            menu.classList.remove("show");
-                            // 检查是否自动点击提交按钮
-                            const autoSendCheck = document.getElementById("nsx-quick-reply-autosend");
-                            if (autoSendCheck && autoSendCheck.checked) {
-                                setTimeout(() => {
-                                    const submitBtn = editor.querySelector(".md-editor button.submit.btn");
-                                    if (submitBtn) submitBtn.click();
-                                }, 100);
-                            }
-                        };
-                        it.onclick = doInsert;
-                        it.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") doInsert(e); };
-                        list.appendChild(it);
-                    });
-
-                    // 自动发送勾选框
-                    const autoSendWrap = document.createElement("div");
-                    autoSendWrap.className = "nsx-quick-reply-autosend-wrap";
-                    const autoSendCheck = document.createElement("input");
-                    autoSendCheck.type = "checkbox";
-                    autoSendCheck.id = "nsx-quick-reply-autosend";
-                    autoSendCheck.className = "nsx-quick-reply-autosend-check";
-                    // 从localStorage读取上次设置（兼容NS综合.js的key）
-                    const savedAutoSend = localStorage.getItem("nodeseek_quick_reply_auto_submit") === "true";
-                    autoSendCheck.checked = savedAutoSend;
-                    const autoSendLabel = document.createElement("label");
-                    autoSendLabel.htmlFor = "nsx-quick-reply-autosend";
-                    autoSendLabel.className = "nsx-quick-reply-autosend-label";
-                    autoSendLabel.textContent = "自动提交";
-                    // 保存设置到localStorage（使用NS综合.js的key保持兼容）
-                    autoSendCheck.onchange = () => {
-                        localStorage.setItem("nodeseek_quick_reply_auto_submit", autoSendCheck.checked);
-                    };
-                    autoSendWrap.append(autoSendCheck, autoSendLabel);
-
-                    const addBtn = document.createElement("button");
-                    addBtn.type = "button";
-                    addBtn.className = "nsx-quick-reply-add";
-                    addBtn.textContent = "新增";
-                    addBtn.onclick = () => openAddDialog(curGroup.name || "", () => renderMenu());
-                    foot.append(autoSendWrap, addBtn);
-                };
-
-                btn.onclick = e => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    renderMenu();
-                    menu.classList.toggle("show");
-                    if (menu.classList.contains("show")) requestAnimationFrame(placeMenu);
-                };
-
-                document.addEventListener("click", e => {
-                    // 当 layui 弹窗打开时（例如“新建分组”的确认/取消），不要自动关闭快捷回复面板
-                    // 处理两类情况：1) 点击发生在 layer 内部；2) layer 存在时点击落在外部但仍希望保持面板不被误关
-                    if (e.target?.closest?.(".layui-layer,.layui-layer-page,.layui-layer-dialog,.layui-layer-content,.layui-layer-btn,.layui-layer-shade,.layui-colorpicker,.layui-form-select")) return;
-                    if (menu.classList.contains("show") && document.querySelector(".layui-layer")) return;
-                    if (!wrap.contains(e.target)) menu.classList.remove("show");
-                });
-
-                // 窗口变化时重新定位，避免面板被挤出屏幕
-                addEventListener("resize", placeMenu, { passive: true });
-                addEventListener("scroll", placeMenu, { passive: true });
-
-                sep.className = "sep";
-                wrap.append(btn, menu);
-                const lastEl = bar.lastElementChild;
-                if (lastEl?.classList?.contains("sep")) {
-                    bar.append(wrap);
-                } else {
-                    bar.append(sep, wrap);
-                }
-            }
-
-            function insertReplyText(text) {
-                if (!text) return;
-                const cm = editor.querySelector(".CodeMirror")?.CodeMirror;
-                if (cm) {
-                    const doc = cm.getDoc();
-                    const cur = doc.getCursor();
-                    doc.replaceRange(text, cur);
-                    cm.focus();
-                    return;
-                }
-                const ta = editor.querySelector("textarea");
-                if (!ta) return;
-                const start = ta.selectionStart ?? ta.value.length;
-                const end = ta.selectionEnd ?? ta.value.length;
-                ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
-                const pos = start + text.length;
-                ta.setSelectionRange(pos, pos);
-                ta.dispatchEvent(new Event("input", { bubbles: true }));
-                ta.focus();
-            }
-
-            function getQuickReplyGroups() {
-                const raw = localStorage.getItem("nodeseek_quick_reply");
-                if (!raw) return [];
-                let parsed;
-                try { parsed = JSON.parse(raw); } catch { return []; }
-                if (!parsed || typeof parsed !== "object") return [];
-                const groups = [];
-                Object.entries(parsed).forEach(([name, val]) => {
-                    const items = normalizeItems(val);
-                    groups.push({ name, items });
-                });
-                return groups;
-            }
-
-            function openAddGroupDialog(onDone) {
-                const layer = ctx.ui?.layer;
-                if (!layer) {
-                    const val = window.prompt("请输入分组名：", "默认");
-                    const groupName = String(val ?? "").trim();
-                    if (!groupName) return;
-                    ensureQuickReplyGroup(groupName);
-                    ctx.ui?.success?.("分组已创建");
-                    onDone?.();
-                    return;
-                }
-                layer.prompt({ title: "新建分组", formType: 0, value: "默认" }, (val, idx) => {
-                    const groupName = String(val ?? "").trim();
-                    if (!groupName) return ctx.ui?.warning?.("分组名不能为空");
-                    ensureQuickReplyGroup(groupName);
-                    layer.close(idx);
-                    ctx.ui?.success?.("分组已创建");
-                    onDone?.();
-                });
-            }
-
-            function openAddDialog(defaultGroupName, onDone) {
-                const layer = ctx.ui?.layer;
-                let groups = getQuickReplyGroups().map(g => g.name).filter(Boolean);
-                if (!layer || !window.layui) {
-                    const ask = (label, def = "") => {
-                        const v = window.prompt(label, def);
-                        return v == null ? null : String(v).trim();
-                    };
-                    const group = ask("请输入分组名：", defaultGroupName || groups[0] || "默认");
-                    if (group == null) return;
-                    if (!group) { ctx.ui?.warning?.("分组名不能为空"); return; }
-                    const content = ask("请输入快捷回复内容：", "");
-                    if (content == null) return;
-                    if (!content.trim()) { ctx.ui?.warning?.("内容不能为空"); return; }
-                    const title = ask("请输入标题（可留空自动截断内容）：", "") || shrink(content);
-                    saveQuickReplyItem(group, { title, content: content.trim() });
-                    ctx.ui?.success?.("快捷回复已添加");
-                    onDone?.();
-                    return;
-                }
-
-                // 没有任何分组时，先创建一个默认分组，避免下拉为空无法选择
-                if (!groups.length) {
-                    ensureQuickReplyGroup("默认");
-                    groups = getQuickReplyGroups().map(g => g.name).filter(Boolean);
-                }
-
-                const escHtml = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-                const defaultGroup = defaultGroupName || groups[0] || "默认";
-                const optsHtml = groups.map(g => `<option value="${escHtml(g)}"${g === defaultGroup ? " selected" : ""}>${escHtml(g)}</option>`).join("");
-                const html = `
-                    <style>
-                        .nsx-qr-form .layui-form-label{width:70px}
-                        .nsx-qr-form .layui-input-block{margin-left:100px}
-                        .nsx-qr-tip{font-size:12px;color:#999;margin-top:4px}
-                    </style>
-                    <div class="layui-form nsx-qr-form" style="padding:16px 16px 0;">
-                        <div class="layui-form-item">
-                            <label class="layui-form-label">分组</label>
-                            <div class="layui-input-block">
-                                <select id="nsx-qr-group">
-                                    ${optsHtml}
-                                </select>
-                                <div class="nsx-qr-tip">需要新分组请点工具栏右侧的“+ 分组”。</div>
-                            </div>
-                        </div>
-                        <div class="layui-form-item">
-                            <label class="layui-form-label">内容</label>
-                            <div class="layui-input-block">
-                                <textarea id="nsx-qr-content" class="layui-textarea" style="min-height:130px" placeholder="输入快捷回复正文"></textarea>
-                                <div class="nsx-qr-tip">支持多行文本，插入时会保持换行。标题将自动使用内容前 28 字。</div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-                layer.open({
-                    type: 1,
-                    title: "新增快捷回复",
-                    area: [window.layui.device().mobile ? "95%" : "560px", "420px"],
-                    btn: ["保存", "取消"],
-                    content: html,
-                    success: ly => {
-                        const r = ly?.[0] || ly;
-                        if (window.layui?.form) {
-                            layui.use("form", () => {
-                                const form = layui.form;
-                                form.render("select");
-                            });
-                        }
-                        const c = r?.querySelector?.("#nsx-qr-content");
-                        c?.focus?.();
-                    },
-                    yes: idx => {
-                        const r = document.getElementById("layui-layer" + idx) || document;
-                        const group = r.querySelector("#nsx-qr-group")?.value?.trim() || "";
-                        const content = r.querySelector("#nsx-qr-content")?.value || "";
-                        if (!group) return ctx.ui?.warning?.("分组名不能为空");
-                        if (!content.trim()) return ctx.ui?.warning?.("内容不能为空");
-                        const title = shrink(content);
-                        saveQuickReplyItem(group, { title, content: content.trim() });
-                        layer.close(idx);
-                        ctx.ui?.success?.("快捷回复已添加");
-                        onDone?.();
-                    }
-                });
-            }
-
-            function ensureQuickReplyGroup(groupName) {
-                let parsed = {};
-                try { parsed = JSON.parse(localStorage.getItem("nodeseek_quick_reply") || "{}") || {}; } catch { parsed = {}; }
-                if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) parsed = {};
-                if (!Object.prototype.hasOwnProperty.call(parsed, groupName)) parsed[groupName] = [];
-                localStorage.setItem("nodeseek_quick_reply", JSON.stringify(parsed));
-            }
-
-            function saveQuickReplyItem(groupName, item) {
-                let parsed = {};
-                try { parsed = JSON.parse(localStorage.getItem("nodeseek_quick_reply") || "{}") || {}; } catch { parsed = {}; }
-                if (!parsed[groupName]) parsed[groupName] = [];
-                if (Array.isArray(parsed[groupName])) {
-                    parsed[groupName].push(item);
-                } else if (parsed[groupName] && typeof parsed[groupName] === "object") {
-                    const arr = normalizeItems(parsed[groupName]).map(i => ({ title: i.label, content: i.text }));
-                    arr.push(item);
-                    parsed[groupName] = arr;
-                } else {
-                    parsed[groupName] = [item];
-                }
-                localStorage.setItem("nodeseek_quick_reply", JSON.stringify(parsed));
-            }
-
-            function normalizeItems(src) {
-                const arr = Array.isArray(src) ? src : (src && typeof src === "object" ? Object.values(src) : []);
-                return arr.map(v => {
-                    if (typeof v === "string") return { label: shrink(v), text: v };
-                    if (!v || typeof v !== "object") return null;
-                    const text = String(v.content ?? v.text ?? v.value ?? "").trim();
-                    if (!text) return null;
-                    const label = String(v.title ?? v.name ?? v.label ?? shrink(text));
-                    return { label, text };
-                }).filter(Boolean);
-            }
-
-            function shrink(s) {
-                const t = String(s).replace(/\s+/g, " ").trim();
-                return t.length > 28 ? `${t.slice(0, 28)}...` : t;
             }
         }
     };
@@ -7135,7 +6608,112 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 .nodeimage-upload-btn:hover { opacity: .75; }
                 .nodeimage-upload-btn svg { width: 13px; height: 13px; flex: none; }
                 :is(.dark,.dark-layout) .nodeimage-upload-btn { color: #4da3ff; }
+                .nsx-stk-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; color: inherit; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+                .nsx-stk-btn:hover { background: rgba(127,127,127,.12); }
+                .nsx-stk-btn.on { background: rgba(0,120,255,.1); color: #0078ff; }
+                .nsx-stk-btn svg { width: 16px; height: 16px; }
+                .nsx-stk-pop { position: fixed; z-index: 2147483000; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 12px 32px rgba(15,23,42,.18); opacity: 0; transform: translateY(-6px) scale(.98); transform-origin: top center; pointer-events: none; transition: opacity .16s, transform .2s cubic-bezier(.22,1,.36,1); font-size: 13px; }
+                .nsx-stk-pop.show { opacity: 1; transform: none; pointer-events: auto; }
+                .nsx-stk-tabs { display: flex; gap: 4px; padding: 6px 6px 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid #f0f0f0; }
+                .nsx-stk-tabs::-webkit-scrollbar { display: none; }
+                .nsx-stk-tabs button { flex: none; border: 0; background: transparent; color: #6b7280; font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+                .nsx-stk-tabs button.cur { background: #eef2f7; color: #111827; font-weight: 600; }
+                .nsx-stk-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 46px; gap: 2px; padding: 6px; height: 196px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+                .nsx-stk-grid button { min-width: 0; min-height: 0; width: 100%; height: 100%; overflow: hidden; border: 0; background: transparent; border-radius: 8px; padding: 4px; cursor: pointer; display: grid; place-items: center; }
+                .nsx-stk-grid button:hover, .nsx-stk-grid button:active { background: #f1f3f6; }
+                .nsx-stk-grid img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+                .nsx-stk-empty { grid-column: 1 / -1; text-align: center; color: #9ca3af; font-size: 12.5px; padding: 40px 0; }
+                :is(.dark,.dark-layout) .nsx-stk-pop { background: #1e1e1e; border-color: #333; }
+                :is(.dark,.dark-layout) .nsx-stk-tabs { border-color: #2c2c2c; }
+                :is(.dark,.dark-layout) .nsx-stk-tabs button.cur { background: #2d2d2d; color: #f3f4f6; }
+                :is(.dark,.dark-layout) .nsx-stk-grid button:hover { background: #2a2a2a; }
+                :is(.dark,.dark-layout) .nsx-stk-btn.on { color: #4da3ff; }
             `);
+
+                // 表情面板：使用网站自带的表情图，点选后在光标处插入 :组名编号: 代码
+                const Sticker = (() => {
+                    const range = (a, b, w) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i).padStart(w, '0'));
+                    const GROUPS = [
+                        { key: 'recent', name: '最近' },
+                        { key: 'ac', name: 'AC娘', ext: 'png', ids: [...range(1, 54, 2), ...range(1001, 1040, 4), ...range(2001, 2055, 4)] },
+                        { key: 'yct', name: '洋葱头', ext: 'gif', ids: range(1, 22, 3) },
+                        { key: 'xhj', name: '小黄鸡', ext: 'png', ids: range(1, 32, 3) },
+                        { key: 'emoji', name: 'Fluent', ext: 'png', ids: range(0, 48, 2) },
+                        { key: 'app', name: 'App', ext: 'png', ids: ['vote', 'stardust'] }
+                    ];
+                    const byKey = Object.fromEntries(GROUPS.map(g => [g.key, g]));
+                    const XHJ_GIF = new Set(['004', '008', '009', '010', '012', '013', '014', '015', '016', '017', '018', '019', '020', '021', '023', '026', '027', '028', '029', '030']);
+                    const RECENT_KEY = 'nsx-sticker-recent';
+                    const recent = () => { try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.filter(x => Array.isArray(x) && byKey[x[0]]) : []; } catch (e) { return []; } };
+                    const srcOf = (g, id) => `/static/image/sticker/${g}/${id}.${g === 'xhj' && XHJ_GIF.has(id) ? 'gif' : byKey[g].ext}`;
+                    let pop = null, tabs = null, grid = null, cur = null, owner = null, targetCm = null;
+
+                    const draw = () => {
+                        tabs.querySelectorAll('button').forEach(b => b.classList.toggle('cur', b.dataset.g === cur));
+                        const items = cur === 'recent' ? recent() : byKey[cur].ids.map(id => [cur, id]);
+                        grid.innerHTML = items.length
+                            ? items.map(([g, id]) => `<button type="button" data-g="${g}" data-id="${id}" title=":${g}${id}:"><img loading="lazy" src="${srcOf(g, id)}" alt=":${g}${id}:"></button>`).join('')
+                            : '<div class="nsx-stk-empty">还没有用过表情</div>';
+                        grid.scrollTop = 0;
+                    };
+                    const place = () => {
+                        if (!owner) return;
+                        const tb = owner.closest(SELECTORS.toolbar) || owner;
+                        const r = tb.getBoundingClientRect();
+                        const w = Math.min(r.width - 12, 420, innerWidth - 12);
+                        const left = Math.max(6, Math.min(r.left + 6, innerWidth - w - 6));
+                        pop.style.width = `${w}px`; pop.style.left = `${left}px`; pop.style.top = `${r.bottom + 4}px`;
+                    };
+                    const close = () => {
+                        if (!pop?.classList.contains('show')) return;
+                        pop.classList.remove('show'); owner?.classList.remove('on'); owner = null;
+                    };
+                    const build = () => {
+                        pop = document.createElement('div'); pop.className = 'nsx-stk-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '表情');
+                        pop.innerHTML = '<div class="nsx-stk-tabs"></div><div class="nsx-stk-grid"></div>';
+                        tabs = pop.firstChild; grid = pop.lastChild;
+                        tabs.innerHTML = GROUPS.map(g => `<button type="button" data-g="${g.key}">${g.name}</button>`).join('');
+                        tabs.addEventListener('click', e => { const g = e.target.closest('button')?.dataset.g; if (g) { cur = g; draw(); } });
+                        grid.addEventListener('click', e => {
+                            const b = e.target.closest('button[data-id]'); if (!b) return;
+                            const { g, id } = b.dataset;
+                            if (targetCm) {
+                                targetCm.replaceSelection(` :${g}${id}: `);
+                                if (!document.documentElement.classList.contains('nsx-mobile')) targetCm.focus();
+                            }
+                            localStorage.setItem(RECENT_KEY, JSON.stringify([[g, id], ...recent().filter(([x, y]) => !(x === g && y === id))].slice(0, 21)));
+                            close();
+                        });
+                        // 面板内的点击不让编辑器失去选区，也不触发外部关闭
+                        pop.addEventListener('mousedown', e => e.preventDefault());
+                        document.body.appendChild(pop);
+                        document.addEventListener('pointerdown', e => { if (owner && !pop.contains(e.target) && !owner.contains(e.target)) close(); }, true);
+                        document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+                        window.addEventListener('resize', place);
+                        window.addEventListener('scroll', place, true);
+                    };
+                    const open = (btn, cm) => {
+                        if (!pop) build();
+                        owner?.classList.remove('on');
+                        owner = btn; targetCm = cm; btn.classList.add('on');
+                        if (!cur) cur = recent().length ? 'recent' : 'ac';
+                        place(); draw(); pop.classList.add('show');
+                    };
+                    const makeButton = toolbar => {
+                        const btn = document.createElement('div');
+                        btn.className = 'nsx-stk-btn'; btn.title = '表情'; btn.setAttribute('role', 'button'); btn.setAttribute('aria-label', '表情');
+                        btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>';
+                        btn.addEventListener('mousedown', e => e.preventDefault());
+                        btn.addEventListener('click', e => {
+                            e.stopPropagation();
+                            if (owner === btn && pop?.classList.contains('show')) { close(); return; }
+                            const cmEl = toolbar.parentElement?.querySelector('.CodeMirror');
+                            open(btn, cmEl?.CodeMirror || Utils.getActiveCodeMirror());
+                        });
+                        return btn;
+                    };
+                    return { makeButton };
+                })();
 
                 const Utils = {
                     waitForElement: selector => new Promise(res => {
@@ -7245,6 +6823,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                             const targetCm = cmEl?.CodeMirror || Utils.getActiveCodeMirror();
                             Utils.createFileInput(files => ImageHandler.handleFiles(files, targetCm));
                         });
+                        container.appendChild(Sticker.makeButton(toolbar));
                         container.appendChild(uploadBtn);
                         const statusEl = document.createElement('div'); statusEl.id = 'nodeimage-status'; statusEl.className = STATUS.INFO.class;
                         container.appendChild(statusEl); DOM.statusElements.add(statusEl);
