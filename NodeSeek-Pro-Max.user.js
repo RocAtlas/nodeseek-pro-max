@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.8
+// @version      2.6.9
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -7164,11 +7164,11 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                     .nsx-preview-row>.post-list-content,.nsx-preview-content{flex:1 1 0%!important;min-width:0!important;width:0;max-width:100%;box-sizing:border-box;align-self:stretch}
                     .nsx-preview-heading{display:block!important;min-width:0;width:100%;box-sizing:border-box;padding-right:88px!important;min-height:26px}
                     .nsx-preview-heading>a,.nsx-preview-heading>span{display:inline!important;float:none!important;flex:none!important;width:auto!important;margin-left:0!important}
-                    .nsx-preview-toggle{position:absolute;top:6px;right:16px;z-index:2;box-sizing:border-box;min-width:68px;height:23px;padding:0 9px;color:#fff;background:#111;border:1px solid #111;border-radius:4px;font:inherit;font-size:11px;font-weight:500;line-height:21px;cursor:pointer;white-space:nowrap;transition:background .15s ease,border-color .15s ease}
-                    .nsx-preview-toggle:hover{color:#111;background:#fff;border-color:#111}
+                    /* 打开预览按钮：沿用灵动岛的玻璃底色、描边、高光和阴影，圆角胶囊 */
+                    .nsx-preview-toggle{--pv-bg:linear-gradient(135deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.28) 48%,rgba(255,255,255,.44) 100%);--pv-bg-h:linear-gradient(135deg,rgba(255,255,255,.74) 0%,rgba(255,255,255,.4) 48%,rgba(255,255,255,.56) 100%);--pv-rim:rgba(255,255,255,.52);--pv-spec:inset 0 .5px 0 rgba(255,255,255,.85),inset 0 -.5px 0 rgba(15,23,42,.05);--pv-sh:0 6px 16px -6px rgba(15,23,42,.18),0 2px 6px -2px rgba(56,189,248,.14),0 0 0 .5px rgba(15,23,42,.08);--pv-ink:#0f172a;position:absolute;top:6px;right:16px;z-index:2;box-sizing:border-box;min-width:68px;height:23px;padding:0 10px;color:var(--pv-ink);background:var(--pv-bg);-webkit-backdrop-filter:blur(24px) saturate(215%) brightness(1.04);backdrop-filter:blur(24px) saturate(215%) brightness(1.04);border:.5px solid var(--pv-rim);border-radius:12px;box-shadow:var(--pv-sh),var(--pv-spec);font:inherit;font-size:11px;font-weight:500;line-height:22px;cursor:pointer;white-space:nowrap;transition:background .2s ease,transform .2s ease}
+                    :is(.dark,.dark-layout) .nsx-preview-toggle{--pv-bg:linear-gradient(135deg,rgba(255,255,255,.16) 0%,rgba(24,32,48,.44) 48%,rgba(255,255,255,.08) 100%);--pv-bg-h:linear-gradient(135deg,rgba(255,255,255,.22) 0%,rgba(30,40,60,.54) 48%,rgba(255,255,255,.12) 100%);--pv-rim:rgba(255,255,255,.16);--pv-spec:inset 0 .5px 0 rgba(255,255,255,.24),inset 0 -.5px 0 rgba(0,0,0,.35);--pv-sh:0 6px 16px -6px rgba(0,0,0,.6),0 2px 6px rgba(10,132,255,.12),0 0 0 .5px rgba(255,255,255,.08);--pv-ink:#f8fafc}
+                    .nsx-preview-toggle:hover{background:var(--pv-bg-h);transform:translateY(-1px)}
                     .nsx-preview-toggle:focus-visible{outline:2px solid #86868b;outline-offset:2px}
-                    .nsx-preview-toggle[aria-expanded="true"]{color:#fff;background:#111}
-                    .nsx-preview-toggle[aria-expanded="true"]:hover{color:#111;background:#fff}
                     .nsx-preview-panel{width:100%!important;align-self:stretch;margin:10px 0;padding:12px;border-radius:12px;background:rgba(125,140,160,.07);box-sizing:border-box;min-width:0;max-width:100%;font-size:13px;line-height:1.7}
                     .nsx-preview-panel[hidden]{display:none!important}
                     .nsx-preview-body{max-height:540px;max-height:min(540px,65vh);overflow:auto;overscroll-behavior:auto;scrollbar-gutter:stable;overflow-wrap:anywhere}
