@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.1.1
+// @version      2.1.4
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6010,7 +6010,7 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
             const root = document.createElement('div');
             root.className = 'nsx-nl-root';
             root.innerHTML = `<div class="nsx-nl-head"><div class="nsx-nl-hl"><h1 class="nsx-nl-title">通知中心</h1></div><div class="nsx-nl-acts" data-slot="acts"></div></div>
-                <p class="nsx-nl-memo"${memOn() ? '' : ' hidden'}>记忆存于本地，也止于本地：自 v1.7.0 起，本地历史记忆上线，但跨浏览器、卸载浏览器及隐私模式下，均无法找回。</p>
+                <p class="nsx-nl-memo"${memOn() ? '' : ' hidden'}>记忆存于本地，也止于本地：自 v2.0.0 起，本地历史记忆上线，但跨浏览器、卸载浏览器及隐私模式下，均无法找回。</p>
                 <section class="nsx-nl-card" aria-label="通知列表">
                   <div class="nsx-nl-bar"><div class="nsx-nl-seg" role="tablist" aria-label="通知分类" data-slot="tabs"></div><span class="nsx-nl-count" data-slot="count"></span></div>
                   <div class="nsx-nl-searchbar"><input class="nsx-nl-search" type="search" placeholder="搜索用户名或内容（按 / 聚焦）" aria-label="搜索通知"><span class="nsx-nl-count" data-slot="count"></span></div>
@@ -6212,7 +6212,7 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
                     } else if (++tries > 40) clearInterval(mdTimer);
                 }, 50);
             };
-            const MEMO_ON = '记忆存于本地，也止于本地：自 v1.7.0 起，本地历史记忆上线，但跨浏览器、卸载浏览器及隐私模式下，均无法找回。';
+            const MEMO_ON = '记忆存于本地，也止于本地：自 v2.0.0 起，本地历史记忆上线，但跨浏览器、卸载浏览器及隐私模式下，均无法找回。';
             const MEMO_OFF = '本地记忆只在新风格下显示，开启新风格可查看全部记录。';
             const syncRoute = () => {
                 lastHash = location.hash;
@@ -6470,7 +6470,7 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
             }).finally(() => { loading = null; }));
             loadLists();
 
-            // 实时更新：每 5 秒查一次未读数（多个通知中心标签页只由一个轮询、页面不可见时暂停、失败时退避），
+            // 实时更新：每 6 秒查一次未读数（多个通知中心标签页只由一个轮询、页面不可见时暂停、失败时退避），
             // 未读数有变化才重新拉取三个列表
             let lastCounts = null;
             const onCounts = counts => {
@@ -6478,7 +6478,7 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
                 if (lastCounts !== null && key !== lastCounts) loadLists();
                 lastCounts = key;
             };
-            // 未读数来自全站共用的轮询（nsxUnreadBus，每 5 秒一次）
+            // 未读数来自全站共用的轮询（nsxUnreadBus，每 6 秒一次）
             nsxUnreadBus()?.on(m => { if (m?.data?.type === 'unreadCount' && m.data.counts) onCounts(m.data.counts); });
             // 切回本页时立即刷新；从帖子按返回键回来（往返缓存恢复）时也立即刷新，未读状态与服务器一致
             document.addEventListener('visibilitychange', () => { if (!document.hidden) loadLists(); });
@@ -6584,7 +6584,8 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
         const startTimer = (key, ms) => {
             if (!stayMs()) return;
             clearTimeout(timers.get(key)?.to);
-            timers.set(key, { to: setTimeout(() => dismiss(key), ms), start: Date.now(), left: ms });
+            // 自动收起只关本页：各标签页的停留时间、悬停暂停各自独立，不能把别的标签页里的卡片一起关掉
+            timers.set(key, { to: setTimeout(() => dismiss(key, false), ms), start: Date.now(), left: ms });
             setBar(key, ms, true);
         };
         const pause = key => {
@@ -6608,8 +6609,15 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
             // 其他标签页里的同一条也一起关掉
             if (share) bn?.send({ type: 'np-dismiss', keys: [key] });
         };
+        // 放在顶部导航栏下方，不挡住导航栏里的设置等按钮（导航栏是固定定位，电脑端和手机端高度不同，弹出时现量）
+        const placeTop = () => {
+            const head = document.querySelector('#nsk-head');
+            const bottom = head ? head.getBoundingClientRect().bottom : 0;
+            stack.style.top = `${Math.max(16, Math.round(bottom) + 10)}px`;
+        };
         const push = n => {
             if (list.some(x => x.key === n.key)) return;
+            placeTop();
             list.unshift(n);
             const card = document.createElement('article');
             card.className = 'nsx-np-card';
@@ -6711,7 +6719,7 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
                 if (out.length) bn?.send({ type: 'np-push', items: out.sort((p, q) => p.t - q.t).slice(-MAX) });
             } finally { busy = false; }
         };
-        // 未读数来自全站共用的轮询（nsxUnreadBus，每 5 秒一次）；只有负责轮询的标签页去拉列表，
+        // 未读数来自全站共用的轮询（nsxUnreadBus，每 6 秒一次）；只有负责轮询的标签页去拉列表，
         // 新通知再广播给所有标签页
         bn = nsxUnreadBus();
         bn?.on(msg => {
@@ -6722,7 +6730,7 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
         });
     }
 
-    // 全站共用的未读数轮询：每 5 秒查一次，多个标签页只由一个（最近切到前台的）轮询，页面不可见时暂停、失败时退避；
+    // 全站共用的未读数轮询：每 6 秒查一次，多个标签页只由一个（最近切到前台的）轮询，页面不可见时暂停、失败时退避；
     // 结果广播给所有标签页，供侧栏「通知」数字、通知中心列表、右上角通知推送使用
     let nsxUnreadBusIns;
     function nsxUnreadBus() {
@@ -6737,7 +6745,7 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
                 const d = await r.json();
                 if (d?.success && d.unreadCount) return { type: 'unreadCount', counts: d.unreadCount, timestamp: Date.now() };
                 throw 0;
-            }, 5000);
+            }, 6000);
             // 切回本页时由本页接管轮询
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden) return;
