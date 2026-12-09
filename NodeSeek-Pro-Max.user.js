@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.3.2
+// @version      2.4.0
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5829,8 +5829,8 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
         addStyle('nsx-nc-tools-style', `
 .nsx-nc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:8px 0 2px}
 .nsx-nc-tools-label{min-width:88px;font-size:14px;color:inherit}
-.nsx-nc-seg{position:relative;display:inline-grid;grid-template-columns:repeat(4,1fr);padding:3px;border-radius:999px;background:rgba(120,120,128,.14)}
-.nsx-nc-ind{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 4);border-radius:999px;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.16);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.nsx-nc-seg{position:relative;display:inline-grid;grid-template-columns:repeat(var(--n,4),1fr);padding:3px;border-radius:999px;background:rgba(120,120,128,.14)}
+.nsx-nc-ind{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / var(--n,4));border-radius:999px;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.16);transition:transform .25s cubic-bezier(.22,1,.36,1)}
 .nsx-nc-seg button{position:relative;z-index:1;min-width:52px;padding:5px 12px;border:0;border-radius:999px;background:none;font:inherit;font-size:12.5px;line-height:1.4;color:#64748b;cursor:pointer;white-space:nowrap}
 .nsx-nc-seg button[aria-checked="true"]{color:#0f172a;font-weight:600}
 .nsx-nc-del{height:30px;padding:0 16px;border:0;border-radius:999px;font:inherit;font-size:12.5px;font-weight:600;color:#fff;background:#ff3b30;cursor:pointer;transition:opacity .18s}
@@ -5862,40 +5862,50 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
         const tip = el('p', 'nsx-nc-tip', tools);
         tip.textContent = '只删除本浏览器里的通知中心本地记录（@我、回复主题、私信列表）；站点接口仍会返回的最近记录，下次打开通知中心时会重新记录。';
     }
-    // 设置面板「通知中心」卡片里的通知推送停留时间：常驻 / 10s / 30s / 60s，选中值写进隐藏输入框，点「保存」时一起保存
-    const PUSH_STAYS = [[0, '常驻'], [10, '10s'], [30, '30s'], [60, '60s']];
+    // 设置面板「通知推送」卡片里的滑块：停留时间（常驻 / 10s / 30s / 60s）、显示条数（4 / 10 / 无限，0 表示无限），
+    // 选中值写进隐藏输入框，点「保存」时一起保存
+    const PUSH_SEGS = [
+        { key: 'stay', label: '停留时间', def: 30, opts: [[0, '常驻'], [10, '10s'], [30, '30s'], [60, '60s']] },
+        { key: 'max', label: '显示条数', def: 4, opts: [[4, '4 条'], [10, '10 条'], [0, '无限']] }
+    ];
     function buildNoticePushTools(body) {
-        const cur = Number(store.get('notice_push.stay', 30));
-        const tools = el('div', 'nsx-config-tools nsx-nc-tools nsx-nc-push', body);
-        el('span', 'nsx-nc-tools-label', tools).textContent = '停留时间';
-        const seg = el('div', 'nsx-nc-seg', tools);
-        seg.setAttribute('role', 'radiogroup');
-        seg.setAttribute('aria-label', '通知推送停留时间');
-        const idx = Math.max(0, PUSH_STAYS.findIndex(([v]) => v === cur));
-        el('span', 'nsx-nc-ind', seg).style.transform = `translateX(${idx * 100}%)`;
-        PUSH_STAYS.forEach(([v, t], i) => {
-            const b = el('button', '', seg);
-            b.type = 'button'; b.textContent = t; b.setAttribute('role', 'radio');
-            b.dataset.stay = String(v);
-            b.setAttribute('aria-checked', String(i === idx));
+        PUSH_SEGS.forEach(({ key, label, def, opts }) => {
+            const cur = Number(store.get(`notice_push.${key}`, def));
+            const tools = el('div', 'nsx-config-tools nsx-nc-tools nsx-nc-push', body);
+            el('span', 'nsx-nc-tools-label', tools).textContent = label;
+            const seg = el('div', 'nsx-nc-seg', tools);
+            seg.style.setProperty('--n', String(opts.length));
+            seg.setAttribute('role', 'radiogroup');
+            seg.setAttribute('aria-label', `通知推送${label}`);
+            const idx = Math.max(0, opts.findIndex(([v]) => v === cur));
+            el('span', 'nsx-nc-ind', seg).style.transform = `translateX(${idx * 100}%)`;
+            opts.forEach(([v, t], i) => {
+                const b = el('button', '', seg);
+                b.type = 'button'; b.textContent = t; b.setAttribute('role', 'radio');
+                b.dataset.val = String(v);
+                b.setAttribute('aria-checked', String(i === idx));
+            });
+            const inp = el('input', '', tools);
+            inp.type = 'hidden'; inp.name = `notice_push.${key}`; inp.dataset.valueType = 'number';
+            inp.setAttribute('value', String(opts[idx][0]));
+            el('p', 'nsx-nc-tip', tools).textContent = key === 'stay'
+                ? '有新的 @我、回复、私信或系统通知时弹出提醒；选「常驻」时需手动关闭。'
+                : '同时最多显示几条，超出时收起最早的一条；默认为 4 条。';
         });
-        const inp = el('input', '', tools);
-        inp.type = 'hidden'; inp.name = 'notice_push.stay'; inp.dataset.valueType = 'number';
-        inp.setAttribute('value', String(PUSH_STAYS[idx][0]));
-        el('p', 'nsx-nc-tip', tools).textContent = '有新的 @我、回复、私信或系统通知时，在页面右上角弹出提醒；选「常驻」时需手动关闭。';
     }
     function wireNoticePushTools(root) {
-        const tools = root?.querySelector('.nsx-nc-push');
-        if (!tools || tools.dataset.wired) return;
-        tools.dataset.wired = '1';
-        const ind = tools.querySelector('.nsx-nc-ind');
-        const btns = [...tools.querySelectorAll('.nsx-nc-seg button')];
-        const inp = tools.querySelector('input[type="hidden"]');
-        btns.forEach((b, i) => b.addEventListener('click', () => {
-            ind.style.transform = `translateX(${i * 100}%)`;
-            btns.forEach((x, j) => x.setAttribute('aria-checked', String(j === i)));
-            inp.value = b.dataset.stay;
-        }));
+        root?.querySelectorAll('.nsx-nc-push').forEach(tools => {
+            if (tools.dataset.wired) return;
+            tools.dataset.wired = '1';
+            const ind = tools.querySelector('.nsx-nc-ind');
+            const btns = [...tools.querySelectorAll('.nsx-nc-seg button')];
+            const inp = tools.querySelector('input[type="hidden"]');
+            btns.forEach((b, i) => b.addEventListener('click', () => {
+                ind.style.transform = `translateX(${i * 100}%)`;
+                btns.forEach((x, j) => x.setAttribute('aria-checked', String(j === i)));
+                inp.value = b.dataset.val;
+            }));
+        });
     }
 
     // 弹窗建好后给删除工具绑定事件（root 为弹窗根节点）
@@ -6547,6 +6557,9 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
 :is(html.dark,body.dark-layout) :is(.nsx-np-card,.nsx-np-dot)[data-type="atMe"]{--c:#ff9f0a}
 :is(html.dark,body.dark-layout) :is(.nsx-np-card,.nsx-np-dot)[data-type="message"]{--c:#30d158}
 :is(html.dark,body.dark-layout) :is(.nsx-np-card,.nsx-np-dot)[data-type="system"]{--c:#818cf8}
+/* 条数多（10 条或无限）时卡片栈最高到屏幕底部，超出部分滚动；内边距和负外边距留出卡片阴影的位置，卡片位置不变 */
+.nsx-np-stack:not(.nsx-np-isl){max-height:calc(100vh - var(--np-top,16px) - 12px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:6px 14px 24px;margin:-6px -14px 0 0}
+.nsx-np-stack:not(.nsx-np-isl)::-webkit-scrollbar{display:none}
 .nsx-np-stack.nsx-np-isl{left:0;right:0;width:auto;max-width:none;align-items:center}
 .nsx-di{position:relative;pointer-events:auto;box-sizing:border-box;overflow:hidden;cursor:pointer;color:var(--np-ink);background:var(--np-bg);backdrop-filter:blur(24px) saturate(215%) brightness(1.04);-webkit-backdrop-filter:blur(24px) saturate(215%) brightness(1.04);border:.5px solid var(--np-rim);box-shadow:var(--np-sh),var(--np-spec);width:112px;height:28px;border-radius:15px;transform-origin:top center;transition:width .45s cubic-bezier(.22,1.2,.36,1),height .45s cubic-bezier(.22,1.2,.36,1),border-radius .45s,opacity .25s,transform .45s cubic-bezier(.22,1.2,.36,1);-webkit-tap-highlight-color:transparent}
 .nsx-di[data-state="off"]{opacity:0;transform:translateY(-8px) scale(.6);pointer-events:none}
@@ -6615,7 +6628,8 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
         stack.setAttribute('aria-live', 'polite');
         stack.setAttribute('aria-label', '新通知');
         document.body.appendChild(stack);
-        const MAX = 4;
+        // 同时最多显示的条数（设置里可选 4 / 10 / 无限，0 为无限），默认 4
+        const maxN = () => { const v = Number(cfg().max ?? 4); return v > 0 ? v : Infinity; };
         let list = [];
         const timers = new Map();
         const cardOf = key => [...stack.querySelectorAll('.nsx-np-card')].find(c => c.dataset.key === key);
@@ -6658,7 +6672,11 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 // 按当时的窄宽度量会把底部按钮挤成好几行，高度量得过长）
                 const big = diState === 'banner' || diState === 'list';
                 inner.style.width = big ? `${Math.min(360, window.innerWidth - 24) - 1}px` : '';
-                di.style.height = diState === 'off' ? '' : `${inner.scrollHeight}px`;
+                // 条数多时列表最高占屏幕七成，超出部分在胶囊里滚动
+                const cap = Math.round(window.innerHeight * 0.7);
+                inner.style.maxHeight = diState === 'list' ? `${cap}px` : '';
+                inner.style.overflowY = diState === 'list' ? 'auto' : '';
+                di.style.height = diState === 'off' ? '' : `${Math.min(inner.scrollHeight, cap)}px`;
                 // 小胶囊宽度跟着文字走（左右只留 11px），横幅和列表仍用 CSS 里的宽度
                 di.style.width = diState === 'compact' ? `${inner.firstElementChild.offsetWidth + 1}px` : '';
             }, s === 'off' ? 260 : 140);
@@ -6719,7 +6737,9 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             // 手机端灵动岛：小胶囊（高 28）垂直居中嵌在顶部导航栏那一行里，展开时从这里往下长
             if (di) { stack.style.top = `${hr && hr.height ? Math.max(4, Math.round(hr.top + (hr.height - 28) / 2)) : 8}px`; return; }
             const bottom = hr ? hr.bottom : 0;
-            stack.style.top = `${Math.max(16, Math.round(bottom) + 10)}px`;
+            const top = Math.max(16, Math.round(bottom) + 10);
+            stack.style.top = `${top}px`;
+            stack.style.setProperty('--np-top', `${top}px`);
         };
         // 还没处理的卡片记在 localStorage 里：点开某条跳到帖子（整页刷新）后，其余几条在新页面接着显示，
         // 已显示的时长也接着算（常驻的最多保留 1 天）
@@ -6732,7 +6752,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             n.at = n.at || Date.now();
             list.unshift(n);
             if (di) {
-                while (list.length > MAX) dismiss(list[list.length - 1].key, false);
+                while (list.length > maxN()) dismiss(list[list.length - 1].key, false);
                 saveLive();
                 startTimer(n.key, opt.left ?? stayMs());
                 clearTimeout(diBannerTimer);
@@ -6763,7 +6783,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             });
             stack.insertBefore(card, stack.querySelector('.nsx-np-card'));
             // 超过 4 条时收起最早的一条
-            while (list.length > MAX) dismiss(list[list.length - 1].key, false);
+            while (list.length > maxN()) dismiss(list[list.length - 1].key, false);
             syncPill();
             saveLive();
             startTimer(n.key, opt.left ?? stayMs());
@@ -6878,7 +6898,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 seen.key = key;
                 writeSeen(seen);
                 // 按时间从旧到新推入，最新的在最上面；一次最多 4 条
-                if (out.length) bn?.send({ type: 'np-push', items: out.sort((p, q) => p.t - q.t).slice(-MAX) });
+                if (out.length) bn?.send({ type: 'np-push', items: out.sort((p, q) => p.t - q.t).slice(-Math.min(maxN(), 50)) });
             } finally { busy = false; }
         };
         // 未读数来自全站共用的轮询（nsxUnreadBus，每 6 秒一次）；只有负责轮询的标签页去拉列表，
@@ -6979,12 +6999,12 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
         define({
             id: "noticePush",
             order: 205,
-            cfg: { notice_push: { enabled: true, stay: 30 } },
+            cfg: { notice_push: { enabled: true, stay: 30, max: 4 } },
             meta: {
                 notice_push: {
                     label: "通知推送", group: "🔔 通知中心",
-                    // 停留时间由 buildNoticePushTools 生成滑块
-                    hidden: ["stay"]
+                    // 停留时间、显示条数由 buildNoticePushTools 生成滑块
+                    hidden: ["stay", "max"]
                 }
             }
         });
