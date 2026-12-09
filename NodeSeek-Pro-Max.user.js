@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.4.0
+// @version      2.4.1
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6964,6 +6964,15 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
         addStyle("nsx-base", BASE_CSS);
         // 移动端列表行离屏时跳过绘制与布局，滚动更顺滑；视觉不变（不依赖登录态，故放在启动时注入）
         if (isMobileClient) addStyle("nsx-mobile-list-perf", "html.nsx-mobile :is(.post-list-item, .post-list .list-item){content-visibility:auto;contain-intrinsic-size:auto 76px}");
+        // 移动端帖子页回复框：输入框 250→175、工具栏每行 38→26（各降约 30%），图标大小不变；私信编辑器另有样式，不受影响
+        if (isMobileClient) addStyle("nsx-mobile-reply-editor", [
+            "html.nsx-mobile .nsk-post-wrapper .md-editor .content-area{min-height:175px!important}",
+            "html.nsx-mobile .nsk-post-wrapper .md-editor #cm-editor-wrapper{height:175px!important}",
+            "html.nsx-mobile .nsk-post-wrapper .md-editor .mde-toolbar{min-height:0!important;row-gap:0;padding-top:0!important;padding-bottom:0!important}",
+            "html.nsx-mobile .nsk-post-wrapper .md-editor .mde-toolbar .toolbar-item{height:20px!important;line-height:20px!important;padding-top:3px!important;padding-bottom:3px!important}",
+            "html.nsx-mobile .nsk-post-wrapper .md-editor .mde-toolbar>.sep{height:16px!important}",
+            "html.nsx-mobile .nsk-post-wrapper .md-editor :is(.nodeimage-upload-btn,#nodeimage-status){height:26px;line-height:26px}"
+        ].join(""));
         // layui CSS
         addStyle("nsx-layui-css", bundledStyles.layui);
         addStyle("nsx-layui-dark", bundledStyles.layuiDark);
