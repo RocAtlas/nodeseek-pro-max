@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.1
+// @version      2.6.2
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6787,6 +6787,16 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                             pressTimer = setTimeout(() => { pressed = true; removeCustom(b.dataset.id); }, 550);
                         }, { passive: true });
                         ['touchend', 'touchmove', 'touchcancel'].forEach(t => grid.addEventListener(t, () => clearTimeout(pressTimer), { passive: true }));
+                        // 手机上在面板里滑动只滚面板：表情列表滚到顶/底或滑到面板其他位置时，不再带着整页滚动
+                        let tY = 0, tX = 0;
+                        pop.addEventListener('touchstart', e => { tY = e.touches[0].clientY; tX = e.touches[0].clientX; }, { passive: true });
+                        pop.addEventListener('touchmove', e => {
+                            const dy = e.touches[0].clientY - tY, dx = e.touches[0].clientX - tX;
+                            if (Math.abs(dx) > Math.abs(dy) && e.target.closest('.nsx-stk-tabs')) return;
+                            const g = e.target.closest('.nsx-stk-grid');
+                            const atTop = g && g.scrollTop <= 0, atEnd = g && g.scrollTop + g.clientHeight >= g.scrollHeight - 1;
+                            if (!g || (dy > 0 && atTop) || (dy < 0 && atEnd)) e.preventDefault();
+                        }, { passive: false });
                         // 面板内点按钮不让编辑器失去选区（输入框除外）
                         pop.addEventListener('mousedown', e => { if (!e.target.closest('input')) e.preventDefault(); });
                         document.body.appendChild(pop);
