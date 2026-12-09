@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.4
+// @version      2.6.5
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5959,6 +5959,17 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
                 } catch (err) { /* 缓存不可用时忽略 */ }
                 const acct = meId();
                 if (acct && memOn()) hist.markViewed(acct, tab, ids).catch(() => { });
+                // 通知推送（右上角卡片 / 手机灵动岛）里对应的那几条一起收掉：本页不显示推送，
+                // 所以直接改掉推送的本地记录（回到别的页面时不再恢复），再通知其他已打开的标签页
+                try {
+                    const live = JSON.parse(localStorage.getItem('nsx-np-live') || 'null');
+                    if (live && Array.isArray(live.items)) {
+                        const set = ids && new Set(ids.map(String));
+                        live.items = live.items.filter(n => !(String(n?.key).split(':')[0] === tab && (!set || set.has(String(n.id)))));
+                        localStorage.setItem('nsx-np-live', JSON.stringify(live));
+                    }
+                } catch (err) { /* 记录损坏时忽略 */ }
+                nsxUnreadBus()?.send({ type: 'np-read', tab, ids });
             };
             try {
                 const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
@@ -6048,7 +6059,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
 .nsx-di-t{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:1.4}
 .nsx-di-tm{margin-left:auto;font-size:12px;font-weight:400;color:var(--np-ink3);font-variant-numeric:tabular-nums}
 .nsx-di-x{margin:3px 0 0;font-size:12.5px;line-height:1.5;color:var(--np-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nsx-di-foot{display:flex;justify-content:space-between;align-items:center;padding:6px 16px 12px;font-size:12px;color:var(--np-ink3)}
+.nsx-di-foot{position:sticky;bottom:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:3px 16px;font-size:12px;color:var(--np-ink3);background:var(--np-bg);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%)}
 .nsx-di-clear{margin:0;padding:4px 10px;font:inherit;font-size:12px;line-height:1.4;color:var(--np-ink);background:var(--np-pill);border:.5px solid var(--np-rim);border-radius:12px;cursor:pointer}
 @keyframes nsx-np-in{from{opacity:0;transform:translateX(42px) scale(.94)}to{opacity:1;transform:none}}
 .nsx-np-glare{position:absolute;inset:0;border-radius:19px;pointer-events:none;overflow:hidden;z-index:0}
@@ -6384,6 +6395,16 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             if (d?.type === 'unreadCount' && d.counts && bn.active) check(d.counts).catch(() => { });
             else if (d?.type === 'np-push' && Array.isArray(d.items)) d.items.forEach(push);
             else if (d?.type === 'np-dismiss' && Array.isArray(d.keys)) d.keys.forEach(k => dismiss(k, false));
+            // 通知中心里标为已读（单条、点开、全部标为已读）：推送里对应的条目跟着消失
+            else if (d?.type === 'np-read' && d.tab) {
+                const set = Array.isArray(d.ids) && new Set(d.ids.map(String));
+                list.filter(n => n.key.split(':')[0] === d.tab && (!set || set.has(String(n.id)))).forEach(n => dismiss(n.key, false));
+            }
+            // 未读数归零的分类（在通知中心、官方页面或别的设备上读完了），推送里这一类的全部收掉；每个标签页各自处理
+            if (d?.type === 'unreadCount' && d.counts) {
+                const zero = ['atMe', 'reply', 'message'].filter(k => k in d.counts && Number(d.counts[k]) === 0);
+                list.filter(n => zero.includes(n.key.split(':')[0])).forEach(n => dismiss(n.key, false));
+            }
         });
     }
 
