@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.1.5
+// @version      2.2.0
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6499,14 +6499,29 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
 .nsx-np-card:hover{background:var(--np-bg-h);box-shadow:var(--np-sh-h),var(--np-spec);transform:translateY(-1.5px) scale(1.01)}
 .nsx-np-card.restored{animation:none}
 .nsx-np-card.leaving{opacity:0;transform:translateX(36px) scale(.95);pointer-events:none}
-.nsx-np-card[data-type="reply"]{--c:#007aff;--g:#007aff80}
-.nsx-np-card[data-type="atMe"]{--c:#ff9500;--g:#ff950080}
-.nsx-np-card[data-type="message"]{--c:#34c759;--g:#34c75980}
-.nsx-np-card[data-type="system"]{--c:#5856d6;--g:#5856d680}
-html.dark .nsx-np-card[data-type="reply"],body.dark-layout .nsx-np-card[data-type="reply"]{--c:#0a84ff}
-html.dark .nsx-np-card[data-type="atMe"],body.dark-layout .nsx-np-card[data-type="atMe"]{--c:#ff9f0a}
-html.dark .nsx-np-card[data-type="message"],body.dark-layout .nsx-np-card[data-type="message"]{--c:#30d158}
-html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-type="system"]{--c:#818cf8}
+:is(.nsx-np-card,.nsx-np-dot)[data-type="reply"]{--c:#007aff;--g:#007aff80}
+:is(.nsx-np-card,.nsx-np-dot)[data-type="atMe"]{--c:#ff9500;--g:#ff950080}
+:is(.nsx-np-card,.nsx-np-dot)[data-type="message"]{--c:#34c759;--g:#34c75980}
+:is(.nsx-np-card,.nsx-np-dot)[data-type="system"]{--c:#5856d6;--g:#5856d680}
+:is(html.dark,body.dark-layout) :is(.nsx-np-card,.nsx-np-dot)[data-type="reply"]{--c:#0a84ff}
+:is(html.dark,body.dark-layout) :is(.nsx-np-card,.nsx-np-dot)[data-type="atMe"]{--c:#ff9f0a}
+:is(html.dark,body.dark-layout) :is(.nsx-np-card,.nsx-np-dot)[data-type="message"]{--c:#30d158}
+:is(html.dark,body.dark-layout) :is(.nsx-np-card,.nsx-np-dot)[data-type="system"]{--c:#818cf8}
+.nsx-np-stack.nsx-np-isl{left:0;right:0;width:auto;max-width:none;align-items:center}
+.nsx-di{position:relative;pointer-events:auto;box-sizing:border-box;overflow:hidden;cursor:pointer;color:var(--np-ink);background:var(--np-bg);backdrop-filter:blur(24px) saturate(215%) brightness(1.04);-webkit-backdrop-filter:blur(24px) saturate(215%) brightness(1.04);border:.5px solid var(--np-rim);box-shadow:var(--np-sh),var(--np-spec);width:136px;height:34px;border-radius:18px;transform-origin:top center;transition:width .45s cubic-bezier(.22,1.2,.36,1),height .45s cubic-bezier(.22,1.2,.36,1),border-radius .45s,opacity .25s,transform .45s cubic-bezier(.22,1.2,.36,1);-webkit-tap-highlight-color:transparent}
+.nsx-di[data-state="off"]{opacity:0;transform:translateY(-8px) scale(.6);pointer-events:none}
+.nsx-di[data-state="banner"],.nsx-di[data-state="list"]{width:min(360px,calc(100vw - 24px));border-radius:24px}
+.nsx-di::after{content:"";position:absolute;top:0;left:14%;right:14%;height:.5px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);pointer-events:none}
+.nsx-di-in{transition:opacity .18s}
+.nsx-di-c{height:34px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;white-space:nowrap}
+.nsx-di-b,.nsx-di-item{padding:11px 16px}
+.nsx-di-item+.nsx-di-item{border-top:.5px solid rgba(15,23,42,.08)}
+:is(html.dark,body.dark-layout) .nsx-di-item+.nsx-di-item{border-top-color:rgba(255,255,255,.08)}
+.nsx-di-t{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:1.4}
+.nsx-di-tm{margin-left:auto;font-size:12px;font-weight:400;color:var(--np-ink3);font-variant-numeric:tabular-nums}
+.nsx-di-x{margin:3px 0 0;font-size:12.5px;line-height:1.5;color:var(--np-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nsx-di-foot{display:flex;justify-content:space-between;align-items:center;padding:6px 16px 12px;font-size:12px;color:var(--np-ink3)}
+.nsx-di-clear{margin:0;padding:4px 10px;font:inherit;font-size:12px;line-height:1.4;color:var(--np-ink);background:var(--np-pill);border:.5px solid var(--np-rim);border-radius:12px;cursor:pointer}
 @keyframes nsx-np-in{from{opacity:0;transform:translateX(42px) scale(.94)}to{opacity:1;transform:none}}
 .nsx-np-glare{position:absolute;inset:0;border-radius:19px;pointer-events:none;overflow:hidden;z-index:0}
 .nsx-np-glare::before{content:"";position:absolute;inset:0;background:radial-gradient(180px circle at var(--mx,20%) var(--my,15%),var(--np-glare),transparent 68%);opacity:.85}
@@ -6564,7 +6579,45 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
         let list = [];
         const timers = new Map();
         const cardOf = key => [...stack.querySelectorAll('.nsx-np-card')].find(c => c.dataset.key === key);
+
+        // 手机端改用「灵动岛」：顶部居中的液态玻璃胶囊。新通知时展开成横幅显示内容，3 秒后收成小胶囊（显示条数），
+        // 点小胶囊展开全部，点空白处收回；停留时间到了的那条从胶囊里移除，全部移除后胶囊消失
+        const di = window.matchMedia('(max-width:640px)').matches ? document.createElement('div') : null;
+        let diState = 'off', diBannerTimer = null, diSwap = null;
+        if (di) {
+            stack.classList.add('nsx-np-isl');
+            di.className = 'nsx-di';
+            di.dataset.state = 'off';
+            di.innerHTML = '<div class="nsx-di-in"></div>';
+            stack.appendChild(di);
+        }
+        const diHtml = () => {
+            const n = list[0];
+            if (!n) return '';
+            const dot = t => `<span class="nsx-np-dot" data-type="${t}" aria-hidden="true"></span>`;
+            const row = x => `<div class="nsx-di-t">${dot(x.type)}<span>${TAGS[x.type]}</span><span class="nsx-di-tm nsx-np-time" data-t="${x.t}">${ago(x.t)}</span></div><p class="nsx-di-x">${esc(x.body)}</p>`;
+            if (diState === 'compact') return `<div class="nsx-di-c">${dot(n.type)}<span>${list.length} 条新通知</span></div>`;
+            if (diState === 'banner') return `<div class="nsx-di-b" data-key="${esc(n.key)}">${row(n)}</div>`;
+            return list.map(x => `<div class="nsx-di-item" data-key="${esc(x.key)}">${row(x)}</div>`).join('') +
+                '<div class="nsx-di-foot"><span>点空白处收起</span><button type="button" class="nsx-di-clear">全部清除</button></div>';
+        };
+        // 先淡出内容、换成新状态的内容再淡入，高度按内容现量，宽度和圆角由 CSS 过渡
+        const diSet = s => {
+            if (!di) return;
+            if (!list.length) s = 'off';
+            diState = s;
+            di.dataset.state = s;
+            const inner = di.firstChild;
+            inner.style.opacity = '0';
+            clearTimeout(diSwap);
+            diSwap = setTimeout(() => {
+                if (diState !== 'off') inner.innerHTML = diHtml();
+                inner.style.opacity = '1';
+                di.style.height = diState === 'off' ? '' : `${inner.scrollHeight}px`;
+            }, s === 'off' ? 260 : 140);
+        };
         const syncPill = () => {
+            if (di) return;
             let pill = stack.querySelector('.nsx-np-clear');
             if (list.length >= 2) {
                 if (!pill) { pill = document.createElement('button'); pill.type = 'button'; pill.className = 'nsx-np-clear'; stack.prepend(pill); }
@@ -6608,6 +6661,7 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
             const card = cardOf(key);
             if (card) { card.classList.add('leaving'); setTimeout(() => card.remove(), 220); }
             syncPill();
+            if (di) diSet(diState === 'list' ? 'list' : 'compact');
             // 其他标签页里的同一条也一起关掉
             if (share) bn?.send({ type: 'np-dismiss', keys: [key] });
         };
@@ -6627,6 +6681,19 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
             placeTop();
             n.at = n.at || Date.now();
             list.unshift(n);
+            if (di) {
+                while (list.length > MAX) dismiss(list[list.length - 1].key, false);
+                saveLive();
+                startTimer(n.key, opt.left ?? stayMs());
+                clearTimeout(diBannerTimer);
+                if (opt.restored) diSet(diState === 'off' ? 'compact' : diState);
+                else if (diState === 'list') diSet('list');
+                else {
+                    diSet('banner');
+                    diBannerTimer = setTimeout(() => { if (diState === 'banner') diSet('compact'); }, 3000);
+                }
+                return;
+            }
             const card = document.createElement('article');
             card.className = opt.restored ? 'nsx-np-card restored' : 'nsx-np-card';
             card.dataset.key = n.key;
@@ -6683,6 +6750,18 @@ html.dark .nsx-np-card[data-type="system"],body.dark-layout .nsx-np-card[data-ty
             const n = list.find(x => x.key === card.dataset.key);
             if (n) open(n);
         });
+        if (di) {
+            di.addEventListener('click', e => {
+                e.stopPropagation();
+                if (e.target.closest('.nsx-di-clear')) { [...list].forEach(n => dismiss(n.key)); return; }
+                if (diState === 'compact') { clearTimeout(diBannerTimer); diSet('list'); return; }
+                const row = e.target.closest('[data-key]');
+                const n = row && list.find(x => x.key === row.dataset.key);
+                if (n) open(n);
+            });
+            // 展开列表时点胶囊以外的地方收回小胶囊
+            document.addEventListener('click', e => { if (diState === 'list' && !di.contains(e.target)) diSet('compact'); }, true);
+        }
         // 「刚刚」「N分钟前」每 30 秒更新一次
         setInterval(() => {
             if (!list.length) return;
