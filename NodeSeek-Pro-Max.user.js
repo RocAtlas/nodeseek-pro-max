@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.5.2
+// @version      2.5.3
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6662,14 +6662,17 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                         if (!owner) return;
                         const tb = owner.closest(SELECTORS.toolbar) || owner;
                         const r = tb.getBoundingClientRect();
-                        const w = Math.min(r.width - 12, 420, innerWidth - 12);
-                        const left = Math.max(6, Math.min(r.left + 6, innerWidth - w - 6));
+                        const vw = document.documentElement.clientWidth || innerWidth;
+                        const w = Math.min(r.width - 12, 420, vw - 12);
+                        const left = Math.max(6, Math.min(r.left + 6, vw - w - 6));
                         pop.style.width = `${w}px`; pop.style.left = `${left}px`;
                         // 下方放不下（如私信编辑器在页面底部）就改为在工具栏上方弹出
+                        // 用可见视口高度（手机弹出键盘时 innerHeight 不准）
+                        const vv = window.visualViewport, vh = vv ? vv.offsetTop + vv.height : innerHeight;
                         const h = pop.offsetHeight, below = r.bottom + 4, above = r.top - h - 4;
-                        const up = below + h > innerHeight - 6 && above >= 6;
+                        const up = below + h > vh - 6 && above >= 6;
                         pop.classList.toggle("up", up);
-                        pop.style.top = `${up ? above : Math.max(6, Math.min(below, innerHeight - h - 6))}px`;
+                        pop.style.top = `${up ? above : Math.max(6, Math.min(below, vh - h - 6))}px`;
                     };
                     const close = () => {
                         if (!pop?.classList.contains('show')) return;
@@ -6697,6 +6700,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                         document.addEventListener('pointerdown', e => { if (owner && !pop.contains(e.target) && !owner.contains(e.target)) close(); }, true);
                         document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
                         window.addEventListener('resize', place);
+                        window.visualViewport?.addEventListener('resize', place);
                         window.addEventListener('scroll', place, true);
                     };
                     const open = (btn, cm) => {
