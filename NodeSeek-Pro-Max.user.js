@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.10
+// @version      2.6.11
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6132,20 +6132,26 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             di.innerHTML = '<div class="nsx-di-in"></div>';
             stack.appendChild(di);
         }
+        // 展开列表按需加载：先渲染 2×DI_PAGE 条（多出的一页保证能滚动），滚到底附近再接着加 DI_PAGE 条；可见高度最多 DI_PAGE 条，其余在列表里滚动
+        const DI_PAGE = 5;
+        let diShown = DI_PAGE * 2;
+        const dot = t => `<span class="nsx-np-dot" data-type="${t}" aria-hidden="true"></span>`;
+        const row = x => `<div class="nsx-di-t">${dot(x.type)}<span>${TAGS[x.type]}</span><span class="nsx-di-tm nsx-np-time" data-t="${x.t}">${ago(x.t)}</span></div><p class="nsx-di-x">${esc(x.body)}</p>`;
+        const diRows = (from, to) => list.slice(from, to).map(x => `<div class="nsx-di-item" data-key="${esc(x.key)}">${row(x)}</div>`).join('');
         const diHtml = () => {
             const n = list[0];
             if (!n) return '';
-            const dot = t => `<span class="nsx-np-dot" data-type="${t}" aria-hidden="true"></span>`;
-            const row = x => `<div class="nsx-di-t">${dot(x.type)}<span>${TAGS[x.type]}</span><span class="nsx-di-tm nsx-np-time" data-t="${x.t}">${ago(x.t)}</span></div><p class="nsx-di-x">${esc(x.body)}</p>`;
             if (diState === 'compact') return `<div class="nsx-di-c">${dot(n.type)}<span>${list.length} 条新通知</span></div>`;
             if (diState === 'banner') return `<div class="nsx-di-b" data-key="${esc(n.key)}">${row(n)}</div>`;
-            return '<div class="nsx-di-scroll">' + list.map(x => `<div class="nsx-di-item" data-key="${esc(x.key)}">${row(x)}</div>`).join('') + '</div>' +
+            return '<div class="nsx-di-scroll">' + diRows(0, diShown) + '</div>' +
                 '<div class="nsx-di-foot"><span>滑动收起</span><button type="button" class="nsx-di-clear">全部清除</button></div>';
         };
         // 先淡出内容、换成新状态的内容再淡入，高度按内容现量，宽度和圆角由 CSS 过渡
         const diSet = s => {
             if (!di) return;
             if (!list.length) s = 'off';
+            // 从别的状态进入列表时，重新从前两页开始加载
+            if (s === 'list' && diState !== 'list') diShown = DI_PAGE * 2;
             diState = s;
             diScrollAt = window.scrollY;
             di.dataset.state = s;
@@ -6159,13 +6165,19 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 // 按当时的窄宽度量会把底部按钮挤成好几行，高度量得过长）
                 const big = diState === 'banner' || diState === 'list';
                 inner.style.width = big ? `${Math.min(360, window.innerWidth - 24) - 1}px` : '';
-                // 条数多时列表最高占屏幕七成，超出部分在胶囊里滚动
-                const cap = Math.round(window.innerHeight * 0.7);
+                // 列表可见高度最多 DI_PAGE 条（且不超过屏幕七成），超出部分在胶囊里滚动
+                let cap = Math.round(window.innerHeight * 0.7);
                 inner.style.maxHeight = diState === 'list' ? `${cap}px` : '';
                 // 列表只在通知区域里滚动，底部「滑动收起 / 全部清除」放在滚动区外面，始终停在底部
                 inner.style.display = diState === 'list' ? 'flex' : '';
                 inner.style.flexDirection = diState === 'list' ? 'column' : '';
                 inner.style.overflowY = diState === 'list' ? 'hidden' : '';
+                if (diState === 'list') {
+                    const items = inner.querySelectorAll('.nsx-di-item');
+                    const last = items[DI_PAGE - 1];
+                    if (last && list.length > DI_PAGE) cap = Math.min(cap, last.offsetTop + last.offsetHeight + (inner.querySelector('.nsx-di-foot')?.offsetHeight || 0));
+                    inner.style.maxHeight = `${cap}px`;
+                }
                 di.style.height = diState === 'off' ? '' : `${Math.min(inner.scrollHeight, cap)}px`;
                 // 小胶囊宽度跟着文字走（左右只留 11px），横幅和列表仍用 CSS 里的宽度
                 di.style.width = diState === 'compact' ? `${inner.firstElementChild.offsetWidth + 1}px` : '';
@@ -6327,6 +6339,14 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 if ((diState === 'banner' || diState === 'list') && Math.abs(window.scrollY - diScrollAt) > 12) collapse();
             }, { passive: true });
             let touchY = null;
+            // 列表滚到离底部不到两条的位置时，再追加 DI_PAGE 条
+            di.addEventListener('scroll', e => {
+                const sc = e.target;
+                if (diState !== 'list' || !sc.classList?.contains('nsx-di-scroll') || diShown >= list.length) return;
+                if (sc.scrollTop + sc.clientHeight < sc.scrollHeight - 150) return;
+                sc.insertAdjacentHTML('beforeend', diRows(diShown, diShown + DI_PAGE));
+                diShown += DI_PAGE;
+            }, { capture: true, passive: true });
             // 在展开列表的通知区域里划动是在翻看消息，不算「滑动收起」
             di.addEventListener('touchstart', e => { touchY = e.target.closest('.nsx-di-scroll') ? null : e.touches[0].clientY; }, { passive: true });
             di.addEventListener('touchend', e => {
