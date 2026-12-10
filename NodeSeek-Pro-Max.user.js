@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.18
+// @version      2.6.19
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6668,7 +6668,6 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 .nodeimage-upload-btn:hover { opacity: .75; }
                 .nodeimage-upload-btn svg { width: 13px; height: 13px; flex: none; }
                 :is(.dark,.dark-layout) .nodeimage-upload-btn { color: #4da3ff; }
-                /* 表情包样式暂时停用（等通知再放开）
                 .nsx-stk-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; color: inherit; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
                 .nsx-stk-btn:hover { background: rgba(127,127,127,.12); }
                 .nsx-stk-btn.on { background: rgba(0,120,255,.1); color: #0078ff; }
@@ -6701,194 +6700,192 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 :is(.dark,.dark-layout) .nsx-stk-tabs button { color: #9ca3af; }
                 :is(.dark,.dark-layout) .nsx-stk-tabs button.cur { background: #2d2d2d; color: #f3f4f6; }
                 :is(.dark,.dark-layout) .nsx-stk-grid button:hover { background: #2a2a2a; }
-                -- 深色模式下 AC娘是黑色线稿，垫一层浅色底才看得清（放开时改回 CSS 注释）--
+                /* 深色模式下 AC娘是黑色线稿，垫一层浅色底才看得清 */
                 :is(.dark,.dark-layout) .nsx-stk-grid button[data-g="ac"] { background: #e8e9ec; }
                 :is(.dark,.dark-layout) .nsx-stk-grid button[data-g="ac"]:hover { background: #d4d6db; }
                 :is(.dark,.dark-layout) .nsx-stk-grid button.add { border-color: #4b5059; color: #9ca3af; }
                 :is(.dark,.dark-layout) .nsx-stk-form :is(input, .row button) { border-color: #3a3f47; }
                 :is(.dark,.dark-layout) .nsx-stk-btn.on { color: #4da3ff; }
-                表情包样式暂时停用 */
             `);
 
-                // ==== 表情包功能暂时停用（整块注释掉，等通知再放开）：面板代码到下面 Sticker 结束为止，另有编辑器工具栏里 Sticker.makeButton 一行 ====
-                // // 表情面板：网站自带表情图（插入 :组名编号:）、Unicode Emoji、自定义表情（插入图片 Markdown）
-                // const Sticker = (() => {
-                    // const range = (a, b, w) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i).padStart(w, '0'));
-                    // // 只选兼容性好的常用 Emoji，避免旧设备显示成方块
-                    // const UNI = ('😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 💀 💩 🤡 👻 👽 🤖 😺 😹 😻 😿 🙀 🙈 🙉 🙊 ' +
-                        // '👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 👋 🤚 ✋ 👏 🙌 🤲 🤝 🙏 💪 👀 🧠 ' +
-                        // '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💯 💢 💥 💫 💦 💨 💬 💤 🔥 ✨ ⭐ 🌟 🎉 🎊 🎁 🏆 🥇 💰 💸 💎 🚀 🌈 🌙 ⚡ ☕ 🍺 🍻 🍉 🍎 🍗 🍜 🐶 🐱 🐷 🐸 🐔 🐧 🦄 🌹 🌸 💡 📌 ✅ ❌ ❓ ❗ 🆗 🆒 🆕').split(' ');
-                    // const GROUPS = [
-                        // { key: 'recent', name: '最近' },
-                        // { key: 'my', name: '自定义' },
-                        // { key: 'emoji', name: 'Fluent', ext: 'png', ids: range(0, 48, 2) },
-                        // { key: 'uni', name: 'Emoji' },
-                        // { key: 'xhj', name: '小黄鸡', ext: 'png', ids: range(1, 32, 3) },
-                        // { key: 'ac', name: 'AC娘', ext: 'png', ids: [...range(1, 54, 2), ...range(1001, 1040, 4), ...range(2001, 2055, 4)] },
-                        // { key: 'yct', name: '洋葱头', ext: 'gif', ids: range(1, 22, 3) },
-                        // { key: 'app', name: 'App', ext: 'png', ids: ['vote', 'stardust'] }
-                    // ];
-                    // const byKey = Object.fromEntries(GROUPS.map(g => [g.key, g]));
-                    // const XHJ_GIF = new Set(['004', '008', '009', '010', '012', '013', '014', '015', '016', '017', '018', '019', '020', '021', '023', '026', '027', '028', '029', '030']);
-                    // const RECENT_KEY = 'nsx-sticker-recent', CUSTOM_KEY = 'nsx-sticker-custom';
-                    // const readList = (key, ok) => { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v.filter(ok) : []; } catch (e) { return []; } };
-                    // const recent = () => readList(RECENT_KEY, x => Array.isArray(x) && byKey[x[0]] && typeof x[1] === 'string');
-                    // const custom = () => readList(CUSTOM_KEY, x => x && /^https?:\/\//i.test(x.url));
-                    // const saveCustom = list => localStorage.setItem(CUSTOM_KEY, JSON.stringify(list));
-                    // const srcOf = (g, id) => g === 'my' ? id : `/static/image/sticker/${g}/${id}.${g === 'xhj' && XHJ_GIF.has(id) ? 'gif' : byKey[g].ext}`;
-                    // const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-                    // const codeOf = (g, id) => g === 'uni' ? id : g === 'my' ? ` ![表情](${id}) ` : ` :${g}${id}: `;
-                    // const cell = (g, id) => g === 'uni'
-                        // ? `<button type="button" data-g="uni" data-id="${esc(id)}" title="${esc(id)}"><span class="uni-ch">${esc(id)}</span></button>`
-                        // : `<button type="button" data-g="${g}" data-id="${esc(id)}" title="${g === 'my' ? '自定义表情' : `:${g}${id}:`}"><img loading="lazy" src="${esc(srcOf(g, id))}" alt="" referrerpolicy="no-referrer"></button>`;
-                    // let pop = null, tabs = null, grid = null, cur = null, owner = null, targetCm = null, pressTimer = 0, pressed = false;
+                // 表情面板：网站自带表情图（插入 :组名编号:）、Unicode Emoji、自定义表情（插入图片 Markdown）
+                const Sticker = (() => {
+                    const range = (a, b, w) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i).padStart(w, '0'));
+                    // 只选兼容性好的常用 Emoji，避免旧设备显示成方块
+                    const UNI = ('😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 💀 💩 🤡 👻 👽 🤖 😺 😹 😻 😿 🙀 🙈 🙉 🙊 ' +
+                        '👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 👋 🤚 ✋ 👏 🙌 🤲 🤝 🙏 💪 👀 🧠 ' +
+                        '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💯 💢 💥 💫 💦 💨 💬 💤 🔥 ✨ ⭐ 🌟 🎉 🎊 🎁 🏆 🥇 💰 💸 💎 🚀 🌈 🌙 ⚡ ☕ 🍺 🍻 🍉 🍎 🍗 🍜 🐶 🐱 🐷 🐸 🐔 🐧 🦄 🌹 🌸 💡 📌 ✅ ❌ ❓ ❗ 🆗 🆒 🆕').split(' ');
+                    const GROUPS = [
+                        { key: 'recent', name: '最近' },
+                        { key: 'my', name: '自定义' },
+                        { key: 'emoji', name: 'Fluent', ext: 'png', ids: range(0, 48, 2) },
+                        { key: 'uni', name: 'Emoji' },
+                        { key: 'xhj', name: '小黄鸡', ext: 'png', ids: range(1, 32, 3) },
+                        { key: 'ac', name: 'AC娘', ext: 'png', ids: [...range(1, 54, 2), ...range(1001, 1040, 4), ...range(2001, 2055, 4)] },
+                        { key: 'yct', name: '洋葱头', ext: 'gif', ids: range(1, 22, 3) },
+                        { key: 'app', name: 'App', ext: 'png', ids: ['vote', 'stardust'] }
+                    ];
+                    const byKey = Object.fromEntries(GROUPS.map(g => [g.key, g]));
+                    const XHJ_GIF = new Set(['004', '008', '009', '010', '012', '013', '014', '015', '016', '017', '018', '019', '020', '021', '023', '026', '027', '028', '029', '030']);
+                    const RECENT_KEY = 'nsx-sticker-recent', CUSTOM_KEY = 'nsx-sticker-custom';
+                    const readList = (key, ok) => { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v.filter(ok) : []; } catch (e) { return []; } };
+                    const recent = () => readList(RECENT_KEY, x => Array.isArray(x) && byKey[x[0]] && typeof x[1] === 'string');
+                    const custom = () => readList(CUSTOM_KEY, x => x && /^https?:\/\//i.test(x.url));
+                    const saveCustom = list => localStorage.setItem(CUSTOM_KEY, JSON.stringify(list));
+                    const srcOf = (g, id) => g === 'my' ? id : `/static/image/sticker/${g}/${id}.${g === 'xhj' && XHJ_GIF.has(id) ? 'gif' : byKey[g].ext}`;
+                    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                    const codeOf = (g, id) => g === 'uni' ? id : g === 'my' ? ` ![表情](${id}) ` : ` :${g}${id}: `;
+                    const cell = (g, id) => g === 'uni'
+                        ? `<button type="button" data-g="uni" data-id="${esc(id)}" title="${esc(id)}"><span class="uni-ch">${esc(id)}</span></button>`
+                        : `<button type="button" data-g="${g}" data-id="${esc(id)}" title="${g === 'my' ? '自定义表情' : `:${g}${id}:`}"><img loading="lazy" src="${esc(srcOf(g, id))}" alt="" referrerpolicy="no-referrer"></button>`;
+                    let pop = null, tabs = null, grid = null, cur = null, owner = null, targetCm = null, pressTimer = 0, pressed = false;
 
-                    // const draw = () => {
-                        // tabs.querySelectorAll('button').forEach(b => b.classList.toggle('cur', b.dataset.g === cur));
-                        // grid.classList.toggle('uni', cur === 'uni');
-                        // if (cur === 'my') {
-                            // const list = custom();
-                            // grid.innerHTML = '<button type="button" class="add" data-act="add" title="添加自定义表情">+</button>' + list.map(x => cell('my', x.url)).join('')
-                                // + (list.length ? '' : '<div class="nsx-stk-empty">点 + 添加图片链接或上传图片<br>长按（电脑右键）表情可删除</div>');
-                        // } else {
-                            // const items = cur === 'recent' ? recent() : cur === 'uni' ? UNI.map(c => ['uni', c]) : byKey[cur].ids.map(id => [cur, id]);
-                            // grid.innerHTML = items.length ? items.map(([g, id]) => cell(g, id)).join('') : '<div class="nsx-stk-empty">还没有用过表情</div>';
-                        // }
-                        // grid.scrollTop = 0;
-                    // };
-                    // const place = () => {
-                        // if (!owner) return;
-                        // const tb = owner.closest(SELECTORS.toolbar) || owner;
-                        // const r = tb.getBoundingClientRect();
-                        // const vw = document.documentElement.clientWidth || innerWidth;
-                        // const w = Math.min(r.width - 12, 420, vw - 12);
-                        // const left = Math.max(6, Math.min(r.left + 6, vw - w - 6));
-                        // pop.style.width = `${w}px`; pop.style.left = `${left}px`;
-                        // // 用可见视口高度（手机弹出键盘时 innerHeight 不准）；下方放不下就在工具栏上方弹出
-                        // const vv = window.visualViewport, vh = vv ? vv.offsetTop + vv.height : innerHeight;
-                        // const h = pop.offsetHeight, below = r.bottom + 4, above = r.top - h - 4;
-                        // const up = below + h > vh - 6 && above >= 6;
-                        // pop.classList.toggle('up', up);
-                        // pop.style.top = `${up ? above : Math.max(6, Math.min(below, vh - h - 6))}px`;
-                    // };
-                    // const close = () => {
-                        // if (!pop?.classList.contains('show')) return;
-                        // pop.classList.remove('show'); owner?.classList.remove('on'); owner = null;
-                    // };
-                    // const pick = (g, id) => {
-                        // if (targetCm) {
-                            // targetCm.replaceSelection(codeOf(g, id));
-                            // if (!document.documentElement.classList.contains('nsx-mobile')) targetCm.focus();
-                        // }
-                        // localStorage.setItem(RECENT_KEY, JSON.stringify([[g, id], ...recent().filter(([x, y]) => !(x === g && y === id))].slice(0, 24)));
-                        // close();
-                    // };
-                    // const addUrls = urls => {
-                        // const list = custom(), have = new Set(list.map(x => x.url));
-                        // urls.forEach(u => { if (/^https?:\/\//i.test(u) && !have.has(u)) { list.push({ url: u }); have.add(u); } });
-                        // saveCustom(list);
-                    // };
-                    // const removeCustom = url => {
-                        // if (!window.confirm('删除这个自定义表情？')) return;
-                        // saveCustom(custom().filter(x => x.url !== url));
-                        // draw();
-                    // };
-                    // // 添加自定义表情：粘贴图片链接，或上传到 NodeImage 图床
-                    // const showForm = () => {
-                        // const logged = Boolean(APP.api.key);
-                        // grid.classList.remove('uni');
-                        // grid.innerHTML = `<div class="nsx-stk-form">
-                            // <input type="url" placeholder="粘贴图片链接（https://…），多个用空格分隔" autocomplete="off">
-                            // <div class="row"><button type="button" data-act="cancel">取消</button><button type="button" data-act="upload">${logged ? '上传图片' : '登录图床后上传'}</button><button type="button" class="pri" data-act="save">添加</button></div>
-                            // <div class="tip">表情会以图片形式插入（![表情](链接)），只保存在本机浏览器，可随配置一起导出。</div></div>`;
-                        // const input = grid.querySelector('input');
-                        // input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); grid.querySelector('[data-act="save"]').click(); } });
-                        // setTimeout(() => input.focus(), 50);
-                    // };
-                    // const onGridClick = async e => {
-                        // const b = e.target.closest('button'); if (!b) return;
-                        // const act = b.dataset.act;
-                        // if (act === 'add') { showForm(); return; }
-                        // if (act === 'cancel') { draw(); return; }
-                        // if (act === 'save') {
-                            // const urls = grid.querySelector('input').value.trim().split(/\s+/).filter(Boolean);
-                            // if (!urls.some(u => /^https?:\/\//i.test(u))) { ctx.ui?.error?.('请填写以 http(s):// 开头的图片链接'); return; }
-                            // addUrls(urls); draw(); return;
-                        // }
-                        // if (act === 'upload') {
-                            // if (!APP.api.key || !(await Auth.checkLoginIfNeeded())) { UI.openLogin(); return; }
-                            // Utils.createFileInput(async files => {
-                                // const imgs = files.filter(f => f?.type.startsWith('image/'));
-                                // if (!imgs.length) return;
-                                // b.textContent = '上传中…'; b.disabled = true;
-                                // const urls = [];
-                                // for (const f of imgs) { try { urls.push((await API.uploadImage(f)).url); } catch (err) { ctx.ui?.error?.(`上传失败: ${err.message}`); } }
-                                // if (urls.length) { addUrls(urls); ctx.ui?.success?.(`已添加 ${urls.length} 个表情`); }
-                                // if (cur === 'my' && pop.classList.contains('show')) draw();
-                            // });
-                            // return;
-                        // }
-                        // if (!b.dataset.id) return;
-                        // if (pressed) { pressed = false; return; }
-                        // pick(b.dataset.g, b.dataset.id);
-                    // };
-                    // const build = () => {
-                        // pop = document.createElement('div'); pop.className = 'nsx-stk-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '表情');
-                        // pop.innerHTML = '<div class="nsx-stk-tabs"></div><div class="nsx-stk-grid"></div>';
-                        // tabs = pop.firstChild; grid = pop.lastChild;
-                        // tabs.innerHTML = GROUPS.map(g => `<button type="button" data-g="${g.key}">${g.name}</button>`).join('');
-                        // tabs.addEventListener('click', e => { const g = e.target.closest('button')?.dataset.g; if (g) { cur = g; draw(); } });
-                        // grid.addEventListener('click', onGridClick);
-                        // // 自定义表情：长按（手机）或右键（电脑）删除
-                        // const mine = e => e.target.closest?.('button[data-g="my"][data-id]');
-                        // grid.addEventListener('contextmenu', e => { const b = mine(e); if (b && cur === 'my') { e.preventDefault(); removeCustom(b.dataset.id); } });
-                        // grid.addEventListener('touchstart', e => {
-                            // const b = mine(e); if (!b || cur !== 'my') return;
-                            // pressed = false; clearTimeout(pressTimer);
-                            // pressTimer = setTimeout(() => { pressed = true; removeCustom(b.dataset.id); }, 550);
-                        // }, { passive: true });
-                        // ['touchend', 'touchmove', 'touchcancel'].forEach(t => grid.addEventListener(t, () => clearTimeout(pressTimer), { passive: true }));
-                        // // 手机上在面板里滑动只滚面板：表情列表滚到顶/底或滑到面板其他位置时，不再带着整页滚动
-                        // let tY = 0, tX = 0;
-                        // pop.addEventListener('touchstart', e => { tY = e.touches[0].clientY; tX = e.touches[0].clientX; }, { passive: true });
-                        // pop.addEventListener('touchmove', e => {
-                            // const dy = e.touches[0].clientY - tY, dx = e.touches[0].clientX - tX;
-                            // if (Math.abs(dx) > Math.abs(dy) && e.target.closest('.nsx-stk-tabs')) return;
-                            // const g = e.target.closest('.nsx-stk-grid');
-                            // const atTop = g && g.scrollTop <= 0, atEnd = g && g.scrollTop + g.clientHeight >= g.scrollHeight - 1;
-                            // if (!g || (dy > 0 && atTop) || (dy < 0 && atEnd)) e.preventDefault();
-                        // }, { passive: false });
-                        // // 面板内点按钮不让编辑器失去选区（输入框除外）
-                        // pop.addEventListener('mousedown', e => { if (!e.target.closest('input')) e.preventDefault(); });
-                        // document.body.appendChild(pop);
-                        // document.addEventListener('pointerdown', e => { if (owner && !pop.contains(e.target) && !owner.contains(e.target)) close(); }, true);
-                        // document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-                        // window.addEventListener('resize', place);
-                        // window.visualViewport?.addEventListener('resize', place);
-                        // window.addEventListener('scroll', place, true);
-                    // };
-                    // const open = (btn, cm) => {
-                        // if (!pop) build();
-                        // owner?.classList.remove('on');
-                        // owner = btn; targetCm = cm; btn.classList.add('on');
-                        // if (!cur) cur = recent().length ? 'recent' : 'ac';
-                        // draw(); place(); pop.classList.add('show');
-                    // };
-                    // const makeButton = toolbar => {
-                        // const btn = document.createElement('div');
-                        // btn.className = 'nsx-stk-btn'; btn.title = '表情'; btn.setAttribute('role', 'button'); btn.setAttribute('aria-label', '表情');
-                        // btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>';
-                        // btn.addEventListener('mousedown', e => e.preventDefault());
-                        // btn.addEventListener('click', e => {
-                            // e.stopPropagation();
-                            // if (owner === btn && pop?.classList.contains('show')) { close(); return; }
-                            // const cmEl = toolbar.parentElement?.querySelector('.CodeMirror');
-                            // open(btn, cmEl?.CodeMirror || Utils.getActiveCodeMirror());
-                        // });
-                        // return btn;
-                    // };
-                    // return { makeButton };
-                // })();
+                    const draw = () => {
+                        tabs.querySelectorAll('button').forEach(b => b.classList.toggle('cur', b.dataset.g === cur));
+                        grid.classList.toggle('uni', cur === 'uni');
+                        if (cur === 'my') {
+                            const list = custom();
+                            grid.innerHTML = '<button type="button" class="add" data-act="add" title="添加自定义表情">+</button>' + list.map(x => cell('my', x.url)).join('')
+                                + (list.length ? '' : '<div class="nsx-stk-empty">点 + 添加图片链接或上传图片<br>长按（电脑右键）表情可删除</div>');
+                        } else {
+                            const items = cur === 'recent' ? recent() : cur === 'uni' ? UNI.map(c => ['uni', c]) : byKey[cur].ids.map(id => [cur, id]);
+                            grid.innerHTML = items.length ? items.map(([g, id]) => cell(g, id)).join('') : '<div class="nsx-stk-empty">还没有用过表情</div>';
+                        }
+                        grid.scrollTop = 0;
+                    };
+                    const place = () => {
+                        if (!owner) return;
+                        const tb = owner.closest(SELECTORS.toolbar) || owner;
+                        const r = tb.getBoundingClientRect();
+                        const vw = document.documentElement.clientWidth || innerWidth;
+                        const w = Math.min(r.width - 12, 420, vw - 12);
+                        const left = Math.max(6, Math.min(r.left + 6, vw - w - 6));
+                        pop.style.width = `${w}px`; pop.style.left = `${left}px`;
+                        // 用可见视口高度（手机弹出键盘时 innerHeight 不准）；下方放不下就在工具栏上方弹出
+                        const vv = window.visualViewport, vh = vv ? vv.offsetTop + vv.height : innerHeight;
+                        const h = pop.offsetHeight, below = r.bottom + 4, above = r.top - h - 4;
+                        const up = below + h > vh - 6 && above >= 6;
+                        pop.classList.toggle('up', up);
+                        pop.style.top = `${up ? above : Math.max(6, Math.min(below, vh - h - 6))}px`;
+                    };
+                    const close = () => {
+                        if (!pop?.classList.contains('show')) return;
+                        pop.classList.remove('show'); owner?.classList.remove('on'); owner = null;
+                    };
+                    const pick = (g, id) => {
+                        if (targetCm) {
+                            targetCm.replaceSelection(codeOf(g, id));
+                            if (!document.documentElement.classList.contains('nsx-mobile')) targetCm.focus();
+                        }
+                        localStorage.setItem(RECENT_KEY, JSON.stringify([[g, id], ...recent().filter(([x, y]) => !(x === g && y === id))].slice(0, 24)));
+                        close();
+                    };
+                    const addUrls = urls => {
+                        const list = custom(), have = new Set(list.map(x => x.url));
+                        urls.forEach(u => { if (/^https?:\/\//i.test(u) && !have.has(u)) { list.push({ url: u }); have.add(u); } });
+                        saveCustom(list);
+                    };
+                    const removeCustom = url => {
+                        if (!window.confirm('删除这个自定义表情？')) return;
+                        saveCustom(custom().filter(x => x.url !== url));
+                        draw();
+                    };
+                    // 添加自定义表情：粘贴图片链接，或上传到 NodeImage 图床
+                    const showForm = () => {
+                        const logged = Boolean(APP.api.key);
+                        grid.classList.remove('uni');
+                        grid.innerHTML = `<div class="nsx-stk-form">
+                            <input type="url" placeholder="粘贴图片链接（https://…），多个用空格分隔" autocomplete="off">
+                            <div class="row"><button type="button" data-act="cancel">取消</button><button type="button" data-act="upload">${logged ? '上传图片' : '登录图床后上传'}</button><button type="button" class="pri" data-act="save">添加</button></div>
+                            <div class="tip">表情会以图片形式插入（![表情](链接)），只保存在本机浏览器，可随配置一起导出。</div></div>`;
+                        const input = grid.querySelector('input');
+                        input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); grid.querySelector('[data-act="save"]').click(); } });
+                        setTimeout(() => input.focus(), 50);
+                    };
+                    const onGridClick = async e => {
+                        const b = e.target.closest('button'); if (!b) return;
+                        const act = b.dataset.act;
+                        if (act === 'add') { showForm(); return; }
+                        if (act === 'cancel') { draw(); return; }
+                        if (act === 'save') {
+                            const urls = grid.querySelector('input').value.trim().split(/\s+/).filter(Boolean);
+                            if (!urls.some(u => /^https?:\/\//i.test(u))) { ctx.ui?.error?.('请填写以 http(s):// 开头的图片链接'); return; }
+                            addUrls(urls); draw(); return;
+                        }
+                        if (act === 'upload') {
+                            if (!APP.api.key || !(await Auth.checkLoginIfNeeded())) { UI.openLogin(); return; }
+                            Utils.createFileInput(async files => {
+                                const imgs = files.filter(f => f?.type.startsWith('image/'));
+                                if (!imgs.length) return;
+                                b.textContent = '上传中…'; b.disabled = true;
+                                const urls = [];
+                                for (const f of imgs) { try { urls.push((await API.uploadImage(f)).url); } catch (err) { ctx.ui?.error?.(`上传失败: ${err.message}`); } }
+                                if (urls.length) { addUrls(urls); ctx.ui?.success?.(`已添加 ${urls.length} 个表情`); }
+                                if (cur === 'my' && pop.classList.contains('show')) draw();
+                            });
+                            return;
+                        }
+                        if (!b.dataset.id) return;
+                        if (pressed) { pressed = false; return; }
+                        pick(b.dataset.g, b.dataset.id);
+                    };
+                    const build = () => {
+                        pop = document.createElement('div'); pop.className = 'nsx-stk-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '表情');
+                        pop.innerHTML = '<div class="nsx-stk-tabs"></div><div class="nsx-stk-grid"></div>';
+                        tabs = pop.firstChild; grid = pop.lastChild;
+                        tabs.innerHTML = GROUPS.map(g => `<button type="button" data-g="${g.key}">${g.name}</button>`).join('');
+                        tabs.addEventListener('click', e => { const g = e.target.closest('button')?.dataset.g; if (g) { cur = g; draw(); } });
+                        grid.addEventListener('click', onGridClick);
+                        // 自定义表情：长按（手机）或右键（电脑）删除
+                        const mine = e => e.target.closest?.('button[data-g="my"][data-id]');
+                        grid.addEventListener('contextmenu', e => { const b = mine(e); if (b && cur === 'my') { e.preventDefault(); removeCustom(b.dataset.id); } });
+                        grid.addEventListener('touchstart', e => {
+                            const b = mine(e); if (!b || cur !== 'my') return;
+                            pressed = false; clearTimeout(pressTimer);
+                            pressTimer = setTimeout(() => { pressed = true; removeCustom(b.dataset.id); }, 550);
+                        }, { passive: true });
+                        ['touchend', 'touchmove', 'touchcancel'].forEach(t => grid.addEventListener(t, () => clearTimeout(pressTimer), { passive: true }));
+                        // 手机上在面板里滑动只滚面板：表情列表滚到顶/底或滑到面板其他位置时，不再带着整页滚动
+                        let tY = 0, tX = 0;
+                        pop.addEventListener('touchstart', e => { tY = e.touches[0].clientY; tX = e.touches[0].clientX; }, { passive: true });
+                        pop.addEventListener('touchmove', e => {
+                            const dy = e.touches[0].clientY - tY, dx = e.touches[0].clientX - tX;
+                            if (Math.abs(dx) > Math.abs(dy) && e.target.closest('.nsx-stk-tabs')) return;
+                            const g = e.target.closest('.nsx-stk-grid');
+                            const atTop = g && g.scrollTop <= 0, atEnd = g && g.scrollTop + g.clientHeight >= g.scrollHeight - 1;
+                            if (!g || (dy > 0 && atTop) || (dy < 0 && atEnd)) e.preventDefault();
+                        }, { passive: false });
+                        // 面板内点按钮不让编辑器失去选区（输入框除外）
+                        pop.addEventListener('mousedown', e => { if (!e.target.closest('input')) e.preventDefault(); });
+                        document.body.appendChild(pop);
+                        document.addEventListener('pointerdown', e => { if (owner && !pop.contains(e.target) && !owner.contains(e.target)) close(); }, true);
+                        document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+                        window.addEventListener('resize', place);
+                        window.visualViewport?.addEventListener('resize', place);
+                        window.addEventListener('scroll', place, true);
+                    };
+                    const open = (btn, cm) => {
+                        if (!pop) build();
+                        owner?.classList.remove('on');
+                        owner = btn; targetCm = cm; btn.classList.add('on');
+                        if (!cur) cur = recent().length ? 'recent' : 'ac';
+                        draw(); place(); pop.classList.add('show');
+                    };
+                    const makeButton = toolbar => {
+                        const btn = document.createElement('div');
+                        btn.className = 'nsx-stk-btn'; btn.title = '表情'; btn.setAttribute('role', 'button'); btn.setAttribute('aria-label', '表情');
+                        btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>';
+                        btn.addEventListener('mousedown', e => e.preventDefault());
+                        btn.addEventListener('click', e => {
+                            e.stopPropagation();
+                            if (owner === btn && pop?.classList.contains('show')) { close(); return; }
+                            const cmEl = toolbar.parentElement?.querySelector('.CodeMirror');
+                            open(btn, cmEl?.CodeMirror || Utils.getActiveCodeMirror());
+                        });
+                        return btn;
+                    };
+                    return { makeButton };
+                })();
 
                 const Utils = {
                     waitForElement: selector => new Promise(res => {
@@ -6998,7 +6995,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                             const targetCm = cmEl?.CodeMirror || Utils.getActiveCodeMirror();
                             Utils.createFileInput(files => ImageHandler.handleFiles(files, targetCm));
                         });
-                        // container.appendChild(Sticker.makeButton(toolbar));
+                        container.appendChild(Sticker.makeButton(toolbar));
                         container.appendChild(uploadBtn);
                         const statusEl = document.createElement('div'); statusEl.id = 'nodeimage-status'; statusEl.className = STATUS.INFO.class;
                         container.appendChild(statusEl); DOM.statusElements.add(statusEl);
