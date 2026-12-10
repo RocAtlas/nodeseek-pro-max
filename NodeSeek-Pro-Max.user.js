@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.22
+// @version      2.6.23
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6495,6 +6495,9 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
         // 注入资源
         document.body?.insertAdjacentHTML("beforeend", SVG_SPRITE);
         addStyle("nsx-base", BASE_CSS);
+        // iOS Safari 点中字号小于 16px 的输入元素会自动放大整页。CodeMirror 真正接收输入的是藏在 3×0 容器里的 textarea，
+        // 只把它改成 16px 就不会触发放大，画面上看到的编辑器文字大小不变（-webkit-touch-callout 只有 iOS Safari 支持）
+        addStyle("nsx-ios-no-zoom", "@supports (-webkit-touch-callout:none){.CodeMirror>div>textarea{font-size:16px!important}}");
         // 移动端列表行离屏时跳过绘制与布局，滚动更顺滑；视觉不变（不依赖登录态，故放在启动时注入）
         if (isMobileClient) addStyle("nsx-mobile-list-perf", "html.nsx-mobile :is(.post-list-item, .post-list .list-item){content-visibility:auto;contain-intrinsic-size:auto 76px}");
         // 移动端帖子页回复框：输入框 250→175、工具栏每行 38→26（各降约 30%），图标大小不变；私信编辑器另有样式，不受影响
