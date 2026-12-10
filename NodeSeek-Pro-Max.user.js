@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.20
+// @version      2.6.21
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6907,14 +6907,45 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 };
 
                 const API = {
+                    // 把管理器返回的响应对象整理成可读的错误（以前直接抛对象，界面只显示 [object Object]）
+                    describe: (response, body = response?.response, fallback = '网络请求失败') => {
+                        const status = response?.status || 0;
+                        let text = body && typeof body === 'object' ? (body.error || body.message || JSON.stringify(body)) : (body || response?.responseText || response?.error || '');
+                        text = String(text).replace(/\s+/g, ' ').trim().slice(0, 120);
+                        const error = new Error(status ? `HTTP ${status}${text ? ' ' + text : ''}` : (text || fallback));
+                        error.status = status;
+                        return error;
+                    },
+                    // Safari 上的脚本管理器（Userscripts、Stay 等）要把请求转交给扩展，FormData 在转交时容易丢失；
+                    // 这里自己拼好 multipart 二进制正文，只传 ArrayBuffer + Content-Type，各管理器都能原样转发
+                    isSafari: /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
+                        (/Safari\//.test(navigator.userAgent) && !/Chrom(e|ium)|CriOS|FxiOS|Edg|Android/.test(navigator.userAgent)),
+                    multipart: async (field, file) => {
+                        const boundary = '----NSXUpload' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+                        const name = (file.name || 'image').replace(/["\r\n]/g, '_');
+                        const enc = new TextEncoder();
+                        const head = enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${field}"; filename="${name}"\r\nContent-Type: ${file.type || 'application/octet-stream'}\r\n\r\n`);
+                        const tail = enc.encode(`\r\n--${boundary}--\r\n`);
+                        const bytes = new Uint8Array(await file.arrayBuffer());
+                        const body = new Uint8Array(head.length + bytes.length + tail.length);
+                        body.set(head, 0); body.set(bytes, head.length); body.set(tail, head.length + bytes.length);
+                        return { data: body.buffer, contentType: `multipart/form-data; boundary=${boundary}` };
+                    },
                     request: ({ url, method = 'GET', data = null, headers = {}, withAuth = false }) => {
                         return new Promise((resolve, reject) => {
                             GM_xmlhttpRequest({
                                 method, url,
                                 headers: { 'Accept': 'application/json', ...(withAuth && APP.api.key ? { 'X-API-Key': APP.api.key } : {}), ...headers },
                                 data, withCredentials: true, responseType: 'json',
-                                onload: response => { if (response.status === 200 && response.response) resolve(response.response); else reject(response); },
-                                onerror: reject
+                                onload: response => {
+                                    let body = response.response;
+                                    // 部分管理器（如 iOS Userscripts）可能不按 json 解析，这里兜底再解析一次
+                                    if (typeof body === 'string') { try { body = JSON.parse(body); } catch {} }
+                                    if (response.status === 200 && body && typeof body === 'object') resolve(body);
+                                    else reject(API.describe(response, body));
+                                },
+                                onerror: response => reject(API.describe(response)),
+                                ontimeout: response => reject(API.describe(response, null, '请求超时'))
                             });
                         });
                     },
@@ -6928,9 +6959,15 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                     },
                     uploadImage: async (file, retries = 0) => {
                         try {
-                            const formData = new FormData();
-                            formData.append('image', file);
-                            const result = await API.request({ url: APP.api.endpoints.upload, method: 'POST', data: formData, withAuth: true });
+                            let data, headers = {};
+                            if (API.isSafari) {
+                                const packed = await API.multipart('image', file);
+                                data = packed.data; headers['Content-Type'] = packed.contentType;
+                            } else {
+                                data = new FormData();
+                                data.append('image', file);
+                            }
+                            const result = await API.request({ url: APP.api.endpoints.upload, method: 'POST', data, headers, withAuth: true });
                             if (result.success) return { url: result.links.direct, markdown: result.links.markdown };
                             else {
                                 const errorMsg = result.error || '未知错误';
