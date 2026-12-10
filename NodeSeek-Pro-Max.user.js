@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.25
+// @version      2.6.26
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6680,6 +6680,8 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 .nodeimage-upload-btn:hover { opacity: .75; }
                 .nodeimage-upload-btn svg { width: 13px; height: 13px; flex: none; }
                 :is(.dark,.dark-layout) .nodeimage-upload-btn { color: #4da3ff; }
+                /* 站点自带的表情分组栏和它的展开区与脚本表情面板重复，隐藏（App 组仍由脚本面板借它打开投票/星辰） */
+                .md-editor .expression, .md-editor .exp-container { display: none !important; }
                 .nsx-stk-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; color: inherit; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
                 .nsx-stk-btn:hover { background: rgba(127,127,127,.12); }
                 .nsx-stk-btn.on { background: rgba(0,120,255,.1); color: #0078ff; }
@@ -6784,7 +6786,22 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                         if (!pop?.classList.contains('show')) return;
                         pop.classList.remove('show'); owner?.classList.remove('on'); owner = null;
                     };
+                    // App 组（投票/星辰）不是插表情：借站点原生表情栏（已隐藏但仍可点）打开对应的编辑器
+                    const openApp = id => {
+                        const ed = targetCm?.getWrapperElement?.().closest('.md-editor') || document.querySelector('.md-editor');
+                        const grp = ed?.querySelector('.expression .sticker-group-app');
+                        if (!grp) return false;
+                        if (!grp.classList.contains('current-group')) grp.click();
+                        let tries = 0;
+                        const hit = () => {
+                            const img = ed.querySelector(`.exp-container img[alt="app${id}"]`);
+                            if (img) img.click(); else if (++tries < 20) setTimeout(hit, 25);
+                        };
+                        hit();
+                        return true;
+                    };
                     const pick = (g, id) => {
+                        if (g === 'app' && openApp(id)) { close(); return; }
                         if (targetCm) {
                             targetCm.replaceSelection(codeOf(g, id));
                             if (!document.documentElement.classList.contains('nsx-mobile')) targetCm.focus();
