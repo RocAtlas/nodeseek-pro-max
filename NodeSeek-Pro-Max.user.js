@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.9
+// @version      2.6.10
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6327,7 +6327,8 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 if ((diState === 'banner' || diState === 'list') && Math.abs(window.scrollY - diScrollAt) > 12) collapse();
             }, { passive: true });
             let touchY = null;
-            di.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+            // 在展开列表的通知区域里划动是在翻看消息，不算「滑动收起」
+            di.addEventListener('touchstart', e => { touchY = e.target.closest('.nsx-di-scroll') ? null : e.touches[0].clientY; }, { passive: true });
             di.addEventListener('touchend', e => {
                 if (touchY != null && touchY - e.changedTouches[0].clientY > 30 && (diState === 'banner' || diState === 'list')) collapse();
                 touchY = null;
