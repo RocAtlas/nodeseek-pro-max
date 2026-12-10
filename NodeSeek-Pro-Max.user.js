@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.26
+// @version      2.6.27
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -3565,12 +3565,20 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             addStyle("nsx-quick-reply", `
 .mde-toolbar > .sep{width:2px !important;height:20px !important;background:#e5e7eb !important;margin:0 6px !important;flex-shrink:0 !important;display:inline-block !important}
 .dark-layout .mde-toolbar > .sep{background:#666 !important}
+/* 悬浮编辑框：左右置中、离底 10px、圆角，外框淡蓝光；关闭 X 蓝色发光 */
+.md-editor.nsx-qc-float{position:fixed !important;left:50% !important;bottom:10px !important;transform:translateX(-50%);margin:0 !important;box-sizing:border-box;width:calc(100% - 20px) !important;max-width:var(--nsx-qc-w,720px) !important;z-index:999;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px rgba(10,132,255,.35),0 6px 22px -4px rgba(10,132,255,.38) !important}
+@media (max-width:768px){.md-editor.nsx-qc-float{max-width:none !important}}
+.dark-layout .md-editor.nsx-qc-float{box-shadow:0 0 0 1px rgba(64,156,255,.45),0 6px 22px -4px rgba(64,156,255,.45) !important}
+.nsx-close-editor{color:#0a84ff !important}
+.nsx-close-editor svg{filter:drop-shadow(0 0 3px rgba(10,132,255,.7))}
+.dark-layout .nsx-close-editor{color:#409cff !important}
 `);
 
             const show = e => {
                 if (open) return;
                 e?.preventDefault?.();
-                editor.style.cssText = `position:fixed;bottom:0;margin:0;width:100%;max-width:${editor.clientWidth || 720}px;z-index:999`;
+                editor.style.setProperty('--nsx-qc-w', `${editor.clientWidth || 720}px`);
+                editor.classList.add('nsx-qc-float');
                 addClose();
                 open = true;
             };
@@ -3596,7 +3604,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                     sp.classList.replace("i-icon-full-screen-one", "i-icon-close");
                     sp.innerHTML = `<svg width="16" height="16" viewBox="0 0 48 48" fill="none"><path d="M8 8L40 40M8 40L40 8" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
                 }
-                cb.onclick = () => { editor.style.cssText = ""; cb.remove(); open = false; };
+                cb.onclick = () => { editor.classList.remove('nsx-qc-float'); editor.style.removeProperty('--nsx-qc-w'); cb.remove(); open = false; };
                 tb.after(cb);
             }
         }
