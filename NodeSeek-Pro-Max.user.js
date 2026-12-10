@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.19
+// @version      2.6.20
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -7144,6 +7144,29 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 const fragment = document.createDocumentFragment();
                 if (node.nodeType !== 1 || blocked.has(node.tagName)) return fragment;
                 if (nativeComment && node.matches('.comment-menu, .comment-menu-mount')) return fragment;
+                // Fluent 表情网站渲染成静音循环小视频：只放行本站表情目录的视频源，其余视频仍丢弃
+                if (node.tagName === 'VIDEO') {
+                    const stickerSrc = s => {
+                        try {
+                            const url = new URL(s.getAttribute('src') || '', base);
+                            return url.origin === location.origin && url.pathname.startsWith('/static/image/sticker/') ? url.href : '';
+                        } catch { return ''; }
+                    };
+                    const sources = [...node.querySelectorAll('source')].map(s => [stickerSrc(s), s.getAttribute('type') || '']).filter(([u]) => u);
+                    if (!node.classList.contains('sticker') || !sources.length) return fragment;
+                    const video = document.createElement('video');
+                    video.className = 'sticker';
+                    video.width = +node.getAttribute('width') || 100;
+                    video.height = +node.getAttribute('height') || 100;
+                    video.muted = video.defaultMuted = video.autoplay = video.loop = video.playsInline = true;
+                    for (const [src, type] of sources) {
+                        const s = document.createElement('source');
+                        s.src = src;
+                        if (type) s.type = type;
+                        video.append(s);
+                    }
+                    return video;
+                }
                 const keepElement = allowed.has(node.tagName) || (nativeComment && nativeElements.has(node.tagName));
                 const target = keepElement ? document.createElement(node.tagName.toLowerCase()) : fragment;
                 if (nativeComment && keepElement) {
