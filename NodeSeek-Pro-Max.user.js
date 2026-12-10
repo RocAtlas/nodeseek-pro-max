@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.23
+// @version      2.6.24
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -52,7 +52,7 @@
             pre.id = 'nsx-nl-pre-style';
             pre.textContent = 'html.nsx-nl-pre .nsk-notification>*{visibility:hidden!important}'
                 + 'html.nsx-nl-pre .nsk-notification{position:relative;min-height:320px;border-color:transparent!important;background:transparent!important;box-shadow:none!important}'
-                + 'html.nsx-nl-pre .nsk-notification::after{content:"";position:absolute;left:50%;top:120px;width:28px;height:28px;margin-left:-14px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(0,122,255,.18);border-top-color:#007aff;animation:nsx-nl-spin .8s linear infinite}'
+                + 'html.nsx-nl-pre .nsk-notification:not(.nsx-nl-mounted)::after{content:"";position:absolute;left:50%;top:120px;width:28px;height:28px;margin-left:-14px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(0,122,255,.18);border-top-color:#007aff;animation:nsx-nl-spin .8s linear infinite}'
                 + '@keyframes nsx-nl-spin{to{transform:rotate(360deg)}}';
             (document.head || html).appendChild(pre);
             // 兜底：万一后续初始化失败，不让页面一直处于隐藏状态
@@ -5542,6 +5542,8 @@ html.nsx-nl-lockd .nsk-notification.nsx-nl-on{margin-bottom:5px!important}
                   <div class="nsx-nl-list" data-slot="list" role="tabpanel"></div>
                 </section><div class="nsx-nl-toast" role="status" aria-live="polite"></div>`;
             host.prepend(root);
+            // 新风格已挂上就不再显示预隐藏时的加载圈（iOS 上偶尔预隐藏类没被移除，圈会一直转）
+            host.classList.add('nsx-nl-mounted');
 
             const $ = s => root.querySelector(s);
             let markCached = () => {};
@@ -6495,9 +6497,12 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
         // 注入资源
         document.body?.insertAdjacentHTML("beforeend", SVG_SPRITE);
         addStyle("nsx-base", BASE_CSS);
-        // iOS Safari 点中字号小于 16px 的输入元素会自动放大整页。CodeMirror 真正接收输入的是藏在 3×0 容器里的 textarea，
-        // 只把它改成 16px 就不会触发放大，画面上看到的编辑器文字大小不变（-webkit-touch-callout 只有 iOS Safari 支持）
-        addStyle("nsx-ios-no-zoom", "@supports (-webkit-touch-callout:none){.CodeMirror>div>textarea{font-size:16px!important}}");
+        // iOS Safari 点中字号小于 16px 的输入元素（手机上 CodeMirror 用的是 contenteditable，也算）会自动放大整页，把结构撑出屏幕。
+        // viewport 加 maximum-scale=1：iOS 10 起只禁掉聚焦时的自动放大，双指手动缩放照样可用，画面字号不变
+        if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+            const vp = document.querySelector('meta[name="viewport"]') || document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'viewport', content: 'width=device-width, initial-scale=1' }));
+            if (!/maximum-scale/.test(vp.content)) vp.content = `${vp.content}, maximum-scale=1`;
+        }
         // 移动端列表行离屏时跳过绘制与布局，滚动更顺滑；视觉不变（不依赖登录态，故放在启动时注入）
         if (isMobileClient) addStyle("nsx-mobile-list-perf", "html.nsx-mobile :is(.post-list-item, .post-list .list-item){content-visibility:auto;contain-intrinsic-size:auto 76px}");
         // 移动端帖子页回复框：输入框 250→175、工具栏每行 38→26（各降约 30%），图标大小不变；私信编辑器另有样式，不受影响
