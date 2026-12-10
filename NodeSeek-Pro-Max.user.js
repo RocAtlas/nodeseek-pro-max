@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.11
+// @version      2.6.12
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6348,7 +6348,18 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                 diShown += DI_PAGE;
             }, { capture: true, passive: true });
             // 在展开列表的通知区域里划动是在翻看消息，不算「滑动收起」
-            di.addEventListener('touchstart', e => { touchY = e.target.closest('.nsx-di-scroll') ? null : e.touches[0].clientY; }, { passive: true });
+            let lockY = 0;
+            di.addEventListener('touchstart', e => { lockY = e.touches[0].clientY; touchY = e.target.closest('.nsx-di-scroll') ? null : lockY; }, { passive: true });
+            // 展开列表时手指在灵动岛上划，力道不传给后面的页面：列表划到顶/底再继续划、或在列表外（底栏）划都拦下，
+            // 否则页面和浏览器地址栏会跟着动
+            di.addEventListener('touchmove', e => {
+                if (diState !== 'list') return;
+                const y = e.touches[0].clientY, dy = y - lockY;
+                lockY = y;
+                const sc = e.target.closest('.nsx-di-scroll');
+                const atTop = sc && sc.scrollTop <= 0, atEnd = sc && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
+                if (!sc || (dy > 0 && atTop) || (dy < 0 && atEnd)) e.preventDefault();
+            }, { passive: false });
             di.addEventListener('touchend', e => {
                 if (touchY != null && touchY - e.changedTouches[0].clientY > 30 && (diState === 'banner' || diState === 'list')) collapse();
                 touchY = null;
