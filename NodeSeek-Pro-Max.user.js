@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.24
+// @version      2.6.25
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -40,6 +40,10 @@
 
 (function () {
     'use strict';
+    // 同一页面只跑一份：手机上同时装了多个管理器（如 Userscripts + Stay）时，后启动的那份会把通知页的预隐藏类加回去，
+    // 导致加载圈一直不消失、功能重复执行。各管理器的脚本环境互相隔离，只能用页面上的 DOM 标记判断
+    if (document.documentElement.hasAttribute('data-nsx-pro-max')) return;
+    document.documentElement.setAttribute('data-nsx-pro-max', '1');
     // 通知页：脚本第一时间隐藏站点原生内容并显示加载态，避免先闪一下官方样式（挂载完成后由通知模块移除）
     if (location.pathname.startsWith('/notification')) {
         try {
