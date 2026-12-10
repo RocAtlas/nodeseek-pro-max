@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.21
+// @version      2.6.22
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -6916,20 +6916,20 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                         error.status = status;
                         return error;
                     },
-                    // Safari 上的脚本管理器（Userscripts、Stay 等）要把请求转交给扩展，FormData 在转交时容易丢失；
-                    // 这里自己拼好 multipart 二进制正文，只传 ArrayBuffer + Content-Type，各管理器都能原样转发
+                    // Safari（含 iOS 上所有浏览器）里的脚本管理器（Userscripts、Stay 等）转交上传正文时会弄坏数据，图床回 HTTP 500；
+                    // 图床接口允许用网址参数 api_key 传密钥、也允许 nodeseek 跨域，所以 Safari 下直接用页面 fetch 上传，不经过管理器
                     isSafari: /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
                         (/Safari\//.test(navigator.userAgent) && !/Chrom(e|ium)|CriOS|FxiOS|Edg|Android/.test(navigator.userAgent)),
-                    multipart: async (field, file) => {
-                        const boundary = '----NSXUpload' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-                        const name = (file.name || 'image').replace(/["\r\n]/g, '_');
-                        const enc = new TextEncoder();
-                        const head = enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${field}"; filename="${name}"\r\nContent-Type: ${file.type || 'application/octet-stream'}\r\n\r\n`);
-                        const tail = enc.encode(`\r\n--${boundary}--\r\n`);
-                        const bytes = new Uint8Array(await file.arrayBuffer());
-                        const body = new Uint8Array(head.length + bytes.length + tail.length);
-                        body.set(head, 0); body.set(bytes, head.length); body.set(tail, head.length + bytes.length);
-                        return { data: body.buffer, contentType: `multipart/form-data; boundary=${boundary}` };
+                    fetchUpload: async formData => {
+                        let response;
+                        try {
+                            response = await fetch(`${APP.api.endpoints.upload}?api_key=${encodeURIComponent(APP.api.key)}`, { method: 'POST', body: formData, credentials: 'omit' });
+                        } catch (error) { throw API.describe(null, null, error?.message || '网络请求失败'); }
+                        const raw = await response.text();
+                        let body = raw;
+                        try { body = JSON.parse(raw); } catch {}
+                        if (response.status === 200 && body && typeof body === 'object') return body;
+                        throw API.describe({ status: response.status }, body && typeof body === 'object' ? body : raw.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' '));
                     },
                     request: ({ url, method = 'GET', data = null, headers = {}, withAuth = false }) => {
                         return new Promise((resolve, reject) => {
@@ -6959,15 +6959,11 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
                     },
                     uploadImage: async (file, retries = 0) => {
                         try {
-                            let data, headers = {};
-                            if (API.isSafari) {
-                                const packed = await API.multipart('image', file);
-                                data = packed.data; headers['Content-Type'] = packed.contentType;
-                            } else {
-                                data = new FormData();
-                                data.append('image', file);
-                            }
-                            const result = await API.request({ url: APP.api.endpoints.upload, method: 'POST', data, headers, withAuth: true });
+                            const formData = new FormData();
+                            formData.append('image', file);
+                            const result = API.isSafari
+                                ? await API.fetchUpload(formData)
+                                : await API.request({ url: APP.api.endpoints.upload, method: 'POST', data: formData, withAuth: true });
                             if (result.success) return { url: result.links.direct, markdown: result.links.markdown };
                             else {
                                 const errorMsg = result.error || '未知错误';
