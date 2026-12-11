@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.33
+// @version      2.6.34
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4510,6 +4510,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   --t1:#F8FAFC;--t2:#CBD5E1;--t3:#94A3B8;--acc:#0A84FF;--acc-soft:rgba(10,132,255,.22);--red:#FF453A
 }
 #nsx-vps-modal.open{display:flex}
+html.nsx-vps-open body :not(#nsx-vps-modal, #nsx-vps-modal *){animation-play-state:paused!important}
 #nsx-vps-modal *{box-sizing:border-box}
 #nsx-vps-modal :is(input,select,button){font-family:inherit;margin:0;line-height:normal}
 #nsx-vps-modal .v-mask{position:fixed;inset:0;background:rgba(15,23,42,.22);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -4583,13 +4584,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   #nsx-vps-modal .v-grab{display:flex}
   #nsx-vps-modal .v-body{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 }
-/* 触屏设备（手机/平板）省性能：遮罩和卡片都不用 backdrop-filter，卡片改为不透明的玻璃色渐变；
-   全屏 backdrop-filter 在安卓上每帧都要重算，是卡顿主因 */
+/* 触屏设备（手机/平板）：卡片用与灵动岛列表相同的玻璃参数；遮罩不再模糊（两层全屏模糊叠加是卡顿主因）。
+   弹窗打开时暂停背后页面的 CSS 动画，背景静止后模糊不必每帧重算 */
 @media (hover:none),(pointer:coarse){
   #nsx-vps-modal .v-mask{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(15,23,42,.4)}
   :is(.dark-layout,.dark) #nsx-vps-modal .v-mask{background:rgba(0,0,0,.6)}
-  #nsx-vps-modal .v-card{backdrop-filter:none;-webkit-backdrop-filter:none;--modal-bg:linear-gradient(145deg,#fbfcfe 0%,#f1f4f9 52%,#f7f9fc 100%);box-shadow:0 -8px 30px rgba(15,23,42,.18),var(--spec);contain:paint}
-  :is(.dark-layout,.dark) #nsx-vps-modal .v-card{--modal-bg:linear-gradient(145deg,#1e2638 0%,#141a28 52%,#1b2234 100%);box-shadow:0 -8px 30px rgba(0,0,0,.5),var(--spec)}
+  #nsx-vps-modal .v-card{backdrop-filter:blur(24px) saturate(215%) brightness(1.04);-webkit-backdrop-filter:blur(24px) saturate(215%) brightness(1.04);--modal-bg:linear-gradient(135deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.28) 48%,rgba(255,255,255,.44) 100%);contain:paint}
+  :is(.dark-layout,.dark) #nsx-vps-modal .v-card{--modal-bg:linear-gradient(135deg,rgba(255,255,255,.16) 0%,rgba(24,32,48,.44) 48%,rgba(255,255,255,.08) 100%)}
   #nsx-vps-modal .v-glare{display:none}
 }
 `);
@@ -4732,9 +4733,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                 if (!root.isConnected) document.body.appendChild(root);
                 if (!st.inited) { st.inited = true; reset(); } else calc();
                 root.classList.add("open");
+                document.documentElement.classList.add("nsx-vps-open");
                 document.addEventListener("keydown", onKey);
             };
-            const close = () => { root.classList.remove("open"); document.removeEventListener("keydown", onKey); };
+            const close = () => { root.classList.remove("open"); document.documentElement.classList.remove("nsx-vps-open"); document.removeEventListener("keydown", onKey); };
 
             btn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); open(); });
             btn.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
