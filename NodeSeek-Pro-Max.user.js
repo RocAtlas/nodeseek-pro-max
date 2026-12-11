@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.38
+// @version      2.6.39
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4586,6 +4586,8 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
   #nsx-vps-modal{align-items:flex-end;padding:0}
   #nsx-vps-modal .v-card{max-width:none;border-radius:28px 28px 0 0}
   #nsx-vps-modal .v-grab{display:flex;padding-top:8px}
+  /* 把手和标题栏可以按住往下拖来收起，由脚本处理，不交给浏览器滚动 */
+  #nsx-vps-modal :is(.v-grab,.v-head){touch-action:none}
   /* 手机上整体压矮约 1/5：收紧留白、间距和控件高度，内容不变 */
   #nsx-vps-modal .v-head{padding:10px 16px}
   #nsx-vps-modal .v-logo{width:30px;height:30px}
@@ -4760,6 +4762,9 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
             const onKey = e => { if (e.key === "Escape") close(); };
             const open = () => {
                 if (!root.isConnected) document.body.appendChild(root);
+                // 清掉上次下拉收起留下的行内样式，入场动画重新生效
+                ["animation", "transition", "transform"].forEach(p => card.style.removeProperty(p));
+                ["transition", "opacity"].forEach(p => q(".v-mask").style.removeProperty(p));
                 if (!st.inited) { st.inited = true; reset(); } else calc();
                 loadRates();
                 root.classList.add("open");
@@ -4772,6 +4777,45 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
             btn.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
             q(".v-x").addEventListener("click", close);
             q(".v-mask").addEventListener("click", close);
+
+            // 手机底部弹出层：按住把手或标题栏往下拖，卡片跟手下移，遮罩跟着变淡；
+            // 松手时拖过卡片高度 1/4，或最后一段下划速度 > 0.5px/ms，就滑出并关闭，否则弹回原位
+            const sheetMQ = matchMedia("(max-width:639px)"), mask = q(".v-mask");
+            const SHEET_EASE = "cubic-bezier(.32,.72,0,1)";
+            let sheet = null;
+            const sheetDown = e => {
+                if (!sheetMQ.matches || e.button || e.target.closest(".v-x")) return;
+                sheet = { y0: e.clientY, dy: 0, h: card.offsetHeight, ly: e.clientY, lt: e.timeStamp, v: 0 };
+                // 卡片的入场动画 fill 为 both，会压住行内 transform，拖动时先关掉动画
+                card.style.animation = "none"; card.style.transition = "none"; mask.style.transition = "none";
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+            };
+            const sheetMove = e => {
+                if (!sheet) return;
+                const dt = e.timeStamp - sheet.lt;
+                if (dt > 0) { sheet.v = (e.clientY - sheet.ly) / dt; sheet.ly = e.clientY; sheet.lt = e.timeStamp; }
+                sheet.dy = Math.max(0, e.clientY - sheet.y0);
+                card.style.transform = `translate3d(0,${sheet.dy}px,0)`;
+                mask.style.opacity = String(1 - Math.min(1, sheet.dy / sheet.h));
+            };
+            const sheetUp = e => {
+                if (!sheet) return;
+                const { dy, h, v } = sheet; sheet = null;
+                const shut = e.type !== "pointercancel" && (dy > h / 4 || (v > 0.5 && dy > 24));
+                card.style.transition = `transform .28s ${SHEET_EASE}`; mask.style.transition = "opacity .28s";
+                if (shut) {
+                    card.style.transform = `translate3d(0,${h}px,0)`; mask.style.opacity = "0";
+                    setTimeout(close, 280);
+                } else {
+                    card.style.transform = ""; mask.style.opacity = "";
+                }
+            };
+            [q(".v-grab"), q(".v-head")].forEach(el => {
+                el.addEventListener("pointerdown", sheetDown);
+                el.addEventListener("pointermove", sheetMove);
+                el.addEventListener("pointerup", sheetUp);
+                el.addEventListener("pointercancel", sheetUp);
+            });
             card.addEventListener("mousemove", e => { const r = card.getBoundingClientRect(); card.style.setProperty("--mx", `${e.clientX - r.left}px`); card.style.setProperty("--my", `${e.clientY - r.top}px`); });
             card.addEventListener("mouseleave", () => { card.style.removeProperty("--mx"); card.style.removeProperty("--my"); });
             // 点选或按住左右拖动滑块
