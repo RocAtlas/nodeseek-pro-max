@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.44
+// @version      2.6.46
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4548,7 +4548,11 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
 #nsx-vps-modal .v-meta{margin-top:6px;display:flex;justify-content:space-between;font-size:11px;color:var(--t3)}
 #nsx-vps-modal .v-prem{display:none;margin-top:12px;padding-top:10px;align-items:center;justify-content:space-between;font-size:12.5px;border-top:.5px solid var(--div)}
 #nsx-vps-modal .v-prem.on{display:flex}
-#nsx-vps-modal .v-prem b{font-size:15px;color:var(--t1)}
+/* 参考总价：溢价黑红色，折价墨绿色 */
+#nsx-vps-modal .v-prem b{font-size:18px;color:#8b1c1c}
+#nsx-vps-modal .v-prem.disc b{color:#1e6b45}
+:is(.dark-layout,.dark) #nsx-vps-modal .v-prem b{color:#e0625c}
+:is(.dark-layout,.dark) #nsx-vps-modal .v-prem.disc b{color:#4cbf86}
 #nsx-vps-modal label.v-l{display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--t2)}
 /* 续费周期：白色滑块在 6 格间滑动，可点选也可按住左右拖动 */
 #nsx-vps-modal .v-seg{position:relative;contain:layout;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:4px;border-radius:12px;background:var(--seg-bg);touch-action:pan-y;-webkit-user-select:none;user-select:none}
@@ -4674,7 +4678,7 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
     </div>
     <div class="v-g3">
       <div><label class="v-l" for="nsx-vps-price">续费金额</label><input id="nsx-vps-price" class="v-in v-b v-num" type="number" min="0" step="0.01" placeholder="10.00"></div>
-      <div><label class="v-l" for="nsx-vps-cur">币种</label><select id="nsx-vps-cur" class="v-in">${Object.keys(CUR).map(k => `<option value="${k}">${k} ${CUR[k].s.replace("HK", "")}</option>`).join("")}</select></div>
+      <div><label class="v-l" for="nsx-vps-cur">币种</label><select id="nsx-vps-cur" class="v-in">${Object.keys(CUR).map(k => `<option value="${k}">${k} ${CUR[k].s.replace("HK", "")}</option>`).join("")}<option value="CUSTOM">自定义</option></select></div>
       <div><label class="v-l" for="nsx-vps-rate">参考汇率<span class="v-live" data-k="live"></span></label><input id="nsx-vps-rate" class="v-in v-num" type="number" min="0.0001" step="0.01"></div>
     </div>
     <div class="v-g2">
@@ -4723,7 +4727,7 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
 
             const calc = () => {
                 const p = Math.max(0, parseFloat(price.value) || 0), r = Math.max(0, parseFloat(rate.value) || 0), pm = parseFloat(prem.value) || 0;
-                const c = CUR[st.cur] || CUR.USD, e = parse(exp.value), t = parse(trade.value);
+                const c = st.cur === "CUSTOM" ? { s: "" } : (CUR[st.cur] || CUR.USD), e = parse(exp.value), t = parse(trade.value);
                 if (!e || !t) { k("cny").textContent = "¥0.00"; k("orig").textContent = ""; k("badge").textContent = "请选择日期"; st.snap = null; return; }
                 const total = Math.max(1, diff(e, addMonths(e, -st.months))), raw = diff(e, t), left = Math.max(0, raw);
                 const pct = Math.min(100, Math.max(0, left / total * 100));
@@ -4738,6 +4742,7 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
                 k("pct").textContent = `周期剩余 ${pct.toFixed(1)}%`;
                 k("days").textContent = `${left} / ${total} 天`;
                 k("premRow").classList.toggle("on", pm !== 0);
+                k("premRow").classList.toggle("disc", pm < 0);
                 if (pm !== 0) {
                     k("premLabel").textContent = pm > 0 ? `含溢价 (+¥${pm}) 参考总价` : `含折价 (-¥${Math.abs(pm)}) 参考总价`;
                     k("premTotal").textContent = `¥${withPrem.toFixed(2)}`;
@@ -4753,7 +4758,7 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
                 trade.value = fmt(now);
                 exp.value = fmt(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 20));
                 st.months = 1; st.cur = "USD";
-                price.value = "10"; cur.value = "USD"; rate.value = String(CUR.USD.r); rate.disabled = false; prem.value = ""; st.rateEdited = false;
+                price.value = "10"; cur.value = "USD"; rate.value = String(CUR.USD.r); prem.value = ""; syncRate();
                 seg.style.setProperty("--i", 0); segIdx = 0;
                 segBtns.forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.m === 1)));
                 calc();
@@ -4860,17 +4865,30 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
             segBtns.forEach((b, i) => b.addEventListener("keydown", e => {
                 if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); pick(i + (e.key === "ArrowRight" ? 1 : -1)); segBtns[Math.max(0, Math.min(5, i + (e.key === "ArrowRight" ? 1 : -1)))].focus(); }
             }));
-            cur.addEventListener("change", () => { st.cur = cur.value; st.rateEdited = false; rate.value = String(CUR[st.cur].r); rate.disabled = st.cur === "CNY"; calc(); });
-            rate.addEventListener("input", () => { st.rateEdited = true; });
+            // 只有「自定义」币种可以手动改参考汇率，也不显示「实时」；其余币种汇率只读，用内置或实时汇率
+            // CNY 汇率固定为 1，沿用原来的 disabled（变淡）；其他币种用 readOnly，外观不变但无法输入
+            function syncRate() {
+                const custom = st.cur === "CUSTOM";
+                rate.disabled = st.cur === "CNY";
+                rate.readOnly = !custom;
+                k("live").textContent = st.live && !custom ? "· 实时" : "";
+                rate.title = custom ? "自定义汇率：1 单位 = 多少人民币" : st.live ? `实时汇率，${st.live} 更新` : "内置参考汇率";
+            }
+            cur.addEventListener("change", () => {
+                st.cur = cur.value;
+                // 切到自定义时保留当前汇率数值作为起点，再自行修改
+                if (st.cur !== "CUSTOM") rate.value = String(CUR[st.cur].r);
+                syncRate(); calc();
+            });
 
             // 实时汇率：每天第一次打开时从 open.er-api.com 取一次（以人民币为基准换算），存 localStorage 当天复用；失败就用内置汇率
             const RATE_KEY = "nsx-vps-rates";
             let rateLoading = false;
             const applyRates = (rates, day) => {
                 Object.keys(CUR).forEach(c => { if (c !== "CNY" && rates[c] > 0) CUR[c].r = rates[c]; });
-                k("live").textContent = "· 实时";
-                rate.title = `实时汇率，${day} 更新`;
-                if (!st.rateEdited && st.cur !== "CNY") { rate.value = String(CUR[st.cur].r); calc(); }
+                st.live = day;
+                if (st.cur !== "CUSTOM" && st.cur !== "CNY") { rate.value = String(CUR[st.cur].r); calc(); }
+                syncRate();
             };
             const loadRates = async () => {
                 const today = fmt(new Date());
