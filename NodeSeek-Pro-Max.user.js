@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.28
+// @version      2.6.29
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4431,7 +4431,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             const run = (els) => {
                 els.forEach(el => {
                     const target = el.tagName === 'TIME' ? el : (el.querySelector('time') || el);
-                    // 网站会定时把相对时间重写回英文（如 34min ago），不能凭标记跳过，每次按当前文字判断
+                    if (target.dataset.nsxTime) return;
                     const orig = target.textContent.trim();
                     if (!orig || /^\d{4}-\d{2}-\d{2}/.test(orig)) return;
 
@@ -4446,16 +4446,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             const doRun = () => run(ctx.$$(sels));
             doRun();
             ctx.watch(sels, doRun, { debounce: 200 });
-            // 网站改写已有时间文字时立即翻回中文：MutationObserver 回调在浏览器重绘前执行，画面上不会闪出英文
-            new MutationObserver(muts => {
-                const hit = new Set();
-                for (const m of muts) {
-                    const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-                    const t = el?.closest?.('time');
-                    if (t) hit.add(t);
-                }
-                if (hit.size) run([...hit]);
-            }).observe(document.body, { childList: true, characterData: true, subtree: true });
         }
     };
 
