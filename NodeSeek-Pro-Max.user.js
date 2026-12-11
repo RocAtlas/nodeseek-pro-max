@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.36
+// @version      2.6.37
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4511,6 +4511,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 }
 #nsx-vps-modal.open{display:flex}
 html.nsx-vps-open body :not(#nsx-vps-modal, #nsx-vps-modal *){animation-play-state:paused!important}
+/* 弹窗打开时锁住背后页面：在弹窗或遮罩上滑动不会带着帖子列表一起滚 */
+html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
+#nsx-vps-modal .v-mask{touch-action:none}
 #nsx-vps-modal *{box-sizing:border-box}
 #nsx-vps-modal :is(input,select,button){font-family:inherit;margin:0;line-height:normal}
 #nsx-vps-modal .v-mask{position:fixed;inset:0;background:rgba(15,23,42,.22);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -4529,7 +4532,7 @@ html.nsx-vps-open body :not(#nsx-vps-modal, #nsx-vps-modal *){animation-play-sta
 #nsx-vps-modal .v-sub{font-size:11.5px;margin-top:2px;color:var(--t3)}
 #nsx-vps-modal .v-x{width:32px;height:32px;border-radius:50%;border:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:var(--seg-bg);color:var(--t2);padding:0;transition:opacity .15s}
 #nsx-vps-modal .v-x:hover{opacity:.8}
-#nsx-vps-modal .v-body{position:relative;z-index:1;padding:20px;max-height:82vh;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+#nsx-vps-modal .v-body{position:relative;z-index:1;padding:20px;max-height:82vh;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:16px}
 #nsx-vps-modal .v-sub-card{background:var(--inner-bg);border:.5px solid var(--div);border-radius:18px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.45);padding:16px}
 :is(.dark-layout,.dark) #nsx-vps-modal .v-sub-card{box-shadow:inset 0 .5px 0 rgba(255,255,255,.08)}
 #nsx-vps-modal .v-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
