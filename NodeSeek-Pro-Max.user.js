@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.35
+// @version      2.6.36
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4562,6 +4562,7 @@ html.nsx-vps-open body :not(#nsx-vps-modal, #nsx-vps-modal *){animation-play-sta
 #nsx-vps-modal input[type="date"].v-in{font-size:13px}
 :is(.dark-layout,.dark) #nsx-vps-modal :is(input[type="date"],select){color-scheme:dark}
 #nsx-vps-modal .v-b{font-weight:600}
+#nsx-vps-modal .v-live{margin-left:4px;font-size:10.5px;font-weight:500;color:var(--acc)}
 #nsx-vps-modal .v-pr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:4px}
 #nsx-vps-modal .v-pr label{font-size:12px;font-weight:600;color:var(--t2);flex-shrink:0}
 #nsx-vps-modal .v-pr .v-in{width:176px;padding:6px 12px;font-size:13.5px;text-align:right}
@@ -4669,13 +4670,13 @@ html.nsx-vps-open body :not(#nsx-vps-modal, #nsx-vps-modal *){animation-play-sta
     <div class="v-g3">
       <div><label class="v-l" for="nsx-vps-price">续费金额</label><input id="nsx-vps-price" class="v-in v-b v-num" type="number" min="0" step="0.01" placeholder="10.00"></div>
       <div><label class="v-l" for="nsx-vps-cur">币种</label><select id="nsx-vps-cur" class="v-in">${Object.keys(CUR).map(k => `<option value="${k}">${k} ${CUR[k].s.replace("HK", "")}</option>`).join("")}</select></div>
-      <div><label class="v-l" for="nsx-vps-rate">参考汇率</label><input id="nsx-vps-rate" class="v-in v-num" type="number" min="0.0001" step="0.01"></div>
+      <div><label class="v-l" for="nsx-vps-rate">参考汇率<span class="v-live" data-k="live"></span></label><input id="nsx-vps-rate" class="v-in v-num" type="number" min="0.0001" step="0.01"></div>
     </div>
     <div class="v-g2">
       <div><label class="v-l" for="nsx-vps-exp">到期日期</label><input id="nsx-vps-exp" class="v-in v-num" type="date"></div>
       <div><label class="v-l" for="nsx-vps-trade">交易日期</label><input id="nsx-vps-trade" class="v-in v-num" type="date"></div>
     </div>
-    <div class="v-pr"><label for="nsx-vps-prem">溢价 / 折价 (¥)</label><input id="nsx-vps-prem" class="v-in v-num" type="number" step="1" placeholder="0（正数溢价 / 负数折价）"></div>
+    <div class="v-pr"><label for="nsx-vps-prem">溢价 / 折价 (¥)</label><input id="nsx-vps-prem" class="v-in v-num" type="number" step="1" placeholder="正数溢价，负数折价"></div>
     <div class="v-foot">
       <button type="button" class="v-btn v-reset">重置</button>
       <div>
@@ -4741,7 +4742,7 @@ html.nsx-vps-open body :not(#nsx-vps-modal, #nsx-vps-modal *){animation-play-sta
                 trade.value = fmt(now);
                 exp.value = fmt(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 20));
                 st.months = 1; st.cur = "USD";
-                price.value = "10"; cur.value = "USD"; rate.value = String(CUR.USD.r); rate.disabled = false; prem.value = "0";
+                price.value = "10"; cur.value = "USD"; rate.value = String(CUR.USD.r); rate.disabled = false; prem.value = ""; st.rateEdited = false;
                 seg.style.setProperty("--i", 0);
                 segBtns.forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.m === 1)));
                 calc();
@@ -4751,6 +4752,7 @@ html.nsx-vps-open body :not(#nsx-vps-modal, #nsx-vps-modal *){animation-play-sta
             const open = () => {
                 if (!root.isConnected) document.body.appendChild(root);
                 if (!st.inited) { st.inited = true; reset(); } else calc();
+                loadRates();
                 root.classList.add("open");
                 document.documentElement.classList.add("nsx-vps-open");
                 document.addEventListener("keydown", onKey);
@@ -4774,7 +4776,36 @@ html.nsx-vps-open body :not(#nsx-vps-modal, #nsx-vps-modal *){animation-play-sta
             segBtns.forEach((b, i) => b.addEventListener("keydown", e => {
                 if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); pick(i + (e.key === "ArrowRight" ? 1 : -1)); segBtns[Math.max(0, Math.min(5, i + (e.key === "ArrowRight" ? 1 : -1)))].focus(); }
             }));
-            cur.addEventListener("change", () => { st.cur = cur.value; rate.value = String(CUR[st.cur].r); rate.disabled = st.cur === "CNY"; calc(); });
+            cur.addEventListener("change", () => { st.cur = cur.value; st.rateEdited = false; rate.value = String(CUR[st.cur].r); rate.disabled = st.cur === "CNY"; calc(); });
+            rate.addEventListener("input", () => { st.rateEdited = true; });
+
+            // 实时汇率：每天第一次打开时从 open.er-api.com 取一次（以人民币为基准换算），存 localStorage 当天复用；失败就用内置汇率
+            const RATE_KEY = "nsx-vps-rates";
+            let rateLoading = false;
+            const applyRates = (rates, day) => {
+                Object.keys(CUR).forEach(c => { if (c !== "CNY" && rates[c] > 0) CUR[c].r = rates[c]; });
+                k("live").textContent = "· 实时";
+                rate.title = `实时汇率，${day} 更新`;
+                if (!st.rateEdited && st.cur !== "CNY") { rate.value = String(CUR[st.cur].r); calc(); }
+            };
+            const loadRates = async () => {
+                const today = fmt(new Date());
+                try {
+                    const cached = JSON.parse(localStorage.getItem(RATE_KEY) || "null");
+                    if (cached?.day === today && cached.rates) { applyRates(cached.rates, today); return; }
+                } catch (_) { }
+                if (rateLoading) return;
+                rateLoading = true;
+                try {
+                    const j = await (await fetch("https://open.er-api.com/v6/latest/CNY", { credentials: "omit", cache: "no-store" })).json();
+                    if (j?.result !== "success" || !j.rates) throw new Error("bad response");
+                    const rates = {};
+                    Object.keys(CUR).forEach(c => { if (c !== "CNY" && j.rates[c] > 0) rates[c] = Number((1 / j.rates[c]).toPrecision(4)); });
+                    localStorage.setItem(RATE_KEY, JSON.stringify({ day: today, rates }));
+                    applyRates(rates, today);
+                } catch (_) { /* 网络失败：保留内置汇率 */ }
+                finally { rateLoading = false; }
+            };
             [price, rate, exp, trade, prem].forEach(i => i.addEventListener("input", calc));
             q(".v-reset").addEventListener("click", () => { reset(); toast("已重置默认参数"); });
 
