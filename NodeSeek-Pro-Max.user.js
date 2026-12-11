@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.32
+// @version      2.6.33
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -3502,9 +3502,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                     const slot = navToolsSlot();
                     if (slot) {
                         trigger.classList.add("nsx-settings-in-nav");
-                        // VPS 计算器按钮紧贴在设置左边，它排第一、设置排第二也算到位
-                        const first = slot.firstElementChild;
-                        if (!(first === trigger || (first?.id === "nsx-vps-calc" && first.nextElementSibling === trigger))) slot.prepend(trigger);
+                        if (slot.firstElementChild !== trigger) slot.prepend(trigger);
                         const tools = document.getElementById("nsx-mobile-tools-button");
                         if (tools && tools.previousElementSibling !== trigger) trigger.after(tools);
                         return;
@@ -3538,17 +3536,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                     return;
                 }
             };
-            // VPS 剩余价值计算器按钮（模块 vpsCalc 创建）始终跟在设置按钮左边
-            const placeCalc = () => {
-                const calc = document.getElementById("nsx-vps-calc");
-                if (!calc || !trigger.parentElement) return;
-                if (calc.nextElementSibling !== trigger) trigger.before(calc);
-                const inNav = trigger.classList.contains("nsx-settings-in-nav");
-                if (calc.classList.contains("nsx-vps-in-nav") !== inNav) calc.classList.toggle("nsx-vps-in-nav", inNav);
-            };
-            const mountAll = () => { mount(); placeCalc(); };
             mount();
-            const observe = new MutationObserver(debounce(mountAll, 80));
+            const observe = new MutationObserver(debounce(mount, 80));
             observe.observe(mobileClient ? document.body : (document.querySelector("#nsk-head") || document.body), { childList: true, subtree: true });
 
         }
@@ -4493,14 +4482,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             const isDark = () => document.body.classList.contains("dark-layout") || document.documentElement.classList.contains("dark");
 
             addStyle("nsx-vps-calc-style", `
-#nsx-vps-calc{display:inline-block;width:20px;height:20px;vertical-align:middle;margin-inline-end:10px;cursor:pointer;color:#007aff;transition:opacity .15s}
-#nsx-vps-calc:hover{opacity:.75}
+/* 右侧悬浮按钮列：计算器排在瀑布流按钮上方，位置沿用 nth-last-child 的 40px 间距 */
+#nsx-vps-calc{display:flex;justify-content:center;align-items:center;color:#007aff;cursor:pointer}
 :is(.dark-layout,.dark) #nsx-vps-calc{color:#0a84ff}
-#nsx-vps-calc.nsx-vps-in-nav{margin:0;padding:4px 6px;width:auto;height:auto;box-sizing:content-box}
-#nsx-vps-calc.nsx-vps-in-nav svg{width:20px;height:20px;display:block}
-#nsx-icon-group>#nsx-vps-calc{display:grid;place-items:center;box-sizing:border-box;align-self:stretch;width:var(--nsx-head-cell,30px);min-width:var(--nsx-head-cell,30px);flex:0 0 var(--nsx-head-cell,30px);height:auto;margin:0;border-inline-start:var(--nsx-head-divider,1px solid rgba(128,128,128,.18))}
-#nsx-icon-group>#nsx-vps-calc svg{width:20px;height:20px}
-#nsx-vps-calc>svg{width:100%;height:100%;display:block}
+#nsx-vps-calc>svg{width:22px;height:22px;display:block}
+#fast-nav-button-group .nav-item-btn:nth-last-child(8){bottom:280px}
+#fast-nav-button-group .nav-item-btn:nth-last-child(9){bottom:320px}
 
 #nsx-vps-modal{
   --vf:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB","Inter",system-ui,sans-serif;
@@ -4596,13 +4583,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   #nsx-vps-modal .v-grab{display:flex}
   #nsx-vps-modal .v-body{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 }
-/* 触屏设备（手机/平板）省性能：遮罩不再模糊、卡片模糊减半且去掉饱和度/亮度滤镜，背景稍微加实；
-   两层全屏 backdrop-filter 叠加在安卓上每帧都要重算，是卡顿主因 */
+/* 触屏设备（手机/平板）省性能：遮罩和卡片都不用 backdrop-filter，卡片改为不透明的玻璃色渐变；
+   全屏 backdrop-filter 在安卓上每帧都要重算，是卡顿主因 */
 @media (hover:none),(pointer:coarse){
   #nsx-vps-modal .v-mask{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(15,23,42,.4)}
   :is(.dark-layout,.dark) #nsx-vps-modal .v-mask{background:rgba(0,0,0,.6)}
-  #nsx-vps-modal .v-card{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);--modal-bg:linear-gradient(145deg,rgba(255,255,255,.9) 0%,rgba(255,255,255,.8) 52%,rgba(255,255,255,.86) 100%);contain:paint}
-  :is(.dark-layout,.dark) #nsx-vps-modal .v-card{--modal-bg:linear-gradient(145deg,rgba(30,38,56,.92) 0%,rgba(18,24,38,.88) 52%,rgba(26,34,52,.9) 100%)}
+  #nsx-vps-modal .v-card{backdrop-filter:none;-webkit-backdrop-filter:none;--modal-bg:linear-gradient(145deg,#fbfcfe 0%,#f1f4f9 52%,#f7f9fc 100%);box-shadow:0 -8px 30px rgba(15,23,42,.18),var(--spec);contain:paint}
+  :is(.dark-layout,.dark) #nsx-vps-modal .v-card{--modal-bg:linear-gradient(145deg,#1e2638 0%,#141a28 52%,#1b2234 100%);box-shadow:0 -8px 30px rgba(0,0,0,.5),var(--spec)}
   #nsx-vps-modal .v-glare{display:none}
 }
 `);
@@ -4610,10 +4597,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             const ICON_CALC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="3"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/><line x1="8" y1="19" x2="12" y2="19"/><line x1="16" y1="19" x2="16.01" y2="19"/></svg>`;
 
             // 顶栏按钮
-            const btn = document.createElement("span");
+            const btn = document.createElement("a");
             btn.id = "nsx-vps-calc";
-            btn.setAttribute("role", "button");
-            btn.setAttribute("tabindex", "0");
+            btn.className = "nav-item-btn";
+            btn.href = "javascript:void(0);";
             btn.setAttribute("aria-label", "VPS 剩余价值计算器");
             btn.setAttribute("aria-haspopup", "dialog");
             btn.title = "VPS 剩余价值计算器";
@@ -4898,12 +4885,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                 }, "image/png");
             });
 
-            // 放到脚本设置按钮左边；设置按钮还没挂上时等它出现（之后由设置模块负责跟随）
+            // 放进右侧悬浮按钮列，排在瀑布流开关上方（没有瀑布流按钮的页面放在最上面）
             const place = () => {
-                const t = document.getElementById("nsx-desktop-settings");
-                if (!t?.parentElement) return false;
-                if (btn.nextElementSibling !== t) t.before(btn);
-                btn.classList.toggle("nsx-vps-in-nav", t.classList.contains("nsx-settings-in-nav"));
+                const g = document.getElementById("fast-nav-button-group");
+                if (!g) return false;
+                const auto = g.querySelector(":scope > #nsx-toggle-autoload");
+                if (auto) { if (btn.nextElementSibling !== auto) auto.before(btn); }
+                else if (g.firstElementChild !== btn) g.prepend(btn);
                 return true;
             };
             if (!place()) {
