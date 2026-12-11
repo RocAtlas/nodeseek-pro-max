@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.31
+// @version      2.6.32
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4553,15 +4553,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #nsx-vps-modal .v-badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600;background:var(--acc-soft);color:var(--acc)}
 #nsx-vps-modal .v-daily{font-size:11.5px;margin-top:6px;color:var(--t3);text-align:right}
 #nsx-vps-modal .v-track{margin-top:14px;height:6px;border-radius:99px;overflow:hidden;background:var(--seg-bg)}
-#nsx-vps-modal .v-bar{height:100%;border-radius:99px;width:0;background:linear-gradient(90deg,#007AFF,#34C759);transition:width .3s}
+#nsx-vps-modal .v-bar{height:100%;border-radius:99px;width:100%;background:linear-gradient(90deg,#007AFF,#34C759);transform-origin:left;transform:scaleX(0);transition:transform .3s}
 #nsx-vps-modal .v-meta{margin-top:6px;display:flex;justify-content:space-between;font-size:11px;color:var(--t3)}
 #nsx-vps-modal .v-prem{display:none;margin-top:12px;padding-top:10px;align-items:center;justify-content:space-between;font-size:12.5px;border-top:.5px solid var(--div)}
 #nsx-vps-modal .v-prem.on{display:flex}
 #nsx-vps-modal .v-prem b{font-size:15px;color:var(--t1)}
 #nsx-vps-modal label.v-l{display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--t2)}
-#nsx-vps-modal .v-seg{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:4px;border-radius:12px;background:var(--seg-bg)}
-#nsx-vps-modal .v-seg button{padding:6px 4px;border-radius:10px;font-size:12.5px;font-weight:500;color:var(--t2);border:0;background:transparent;cursor:pointer;transition:background-color .18s,color .18s,box-shadow .18s}
-#nsx-vps-modal .v-seg button[aria-pressed="true"]{background:var(--seg-on);color:var(--t1);font-weight:600;box-shadow:0 2px 8px rgba(15,23,42,.09),inset 0 .5px 0 rgba(255,255,255,.8)}
+/* 续费周期：白色滑块在 6 格间滑动，可点选也可按住左右拖动 */
+#nsx-vps-modal .v-seg{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:4px;border-radius:12px;background:var(--seg-bg);touch-action:pan-y;-webkit-user-select:none;user-select:none}
+#nsx-vps-modal .v-thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 28px) / 6);border-radius:10px;background:var(--seg-on);box-shadow:0 2px 8px rgba(15,23,42,.09),inset 0 .5px 0 rgba(255,255,255,.8);transform:translateX(calc(var(--i,0) * (100% + 4px)));transition:transform .32s var(--vs);pointer-events:none}
+#nsx-vps-modal .v-seg.drag .v-thumb{transition-duration:.16s}
+#nsx-vps-modal .v-seg button{position:relative;z-index:1;padding:6px 4px;border-radius:10px;font-size:12.5px;font-weight:500;color:var(--t2);border:0;background:transparent;cursor:pointer;transition:color .18s;-webkit-tap-highlight-color:transparent}
+#nsx-vps-modal .v-seg button[aria-pressed="true"]{color:var(--t1);font-weight:600}
 #nsx-vps-modal .v-g3{display:grid;grid-template-columns:5fr 3fr 4fr;gap:10px}
 #nsx-vps-modal .v-g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #nsx-vps-modal .v-in{width:100%;height:auto;background:var(--input-bg);color:var(--t1);border:.5px solid var(--div);border-radius:12px;padding:8px 12px;font-size:14px;outline:none;box-shadow:none;transition:border-color .18s,box-shadow .18s}
@@ -4592,6 +4595,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   #nsx-vps-modal .v-card{max-width:none;border-radius:28px 28px 0 0}
   #nsx-vps-modal .v-grab{display:flex}
   #nsx-vps-modal .v-body{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+}
+/* 触屏设备（手机/平板）省性能：遮罩不再模糊、卡片模糊减半且去掉饱和度/亮度滤镜，背景稍微加实；
+   两层全屏 backdrop-filter 叠加在安卓上每帧都要重算，是卡顿主因 */
+@media (hover:none),(pointer:coarse){
+  #nsx-vps-modal .v-mask{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(15,23,42,.4)}
+  :is(.dark-layout,.dark) #nsx-vps-modal .v-mask{background:rgba(0,0,0,.6)}
+  #nsx-vps-modal .v-card{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);--modal-bg:linear-gradient(145deg,rgba(255,255,255,.9) 0%,rgba(255,255,255,.8) 52%,rgba(255,255,255,.86) 100%);contain:paint}
+  :is(.dark-layout,.dark) #nsx-vps-modal .v-card{--modal-bg:linear-gradient(145deg,rgba(30,38,56,.92) 0%,rgba(18,24,38,.88) 52%,rgba(26,34,52,.9) 100%)}
+  #nsx-vps-modal .v-glare{display:none}
 }
 `);
 
@@ -4643,7 +4655,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     </div>
     <div>
       <label class="v-l">续费周期</label>
-      <div class="v-seg" role="group" aria-label="续费周期">
+      <div class="v-seg" role="group" aria-label="续费周期"><i class="v-thumb" aria-hidden="true"></i>
         <button type="button" data-m="1" aria-pressed="true">月付</button><button type="button" data-m="3" aria-pressed="false">季付</button><button type="button" data-m="6" aria-pressed="false">半年</button><button type="button" data-m="12" aria-pressed="false">年付</button><button type="button" data-m="24" aria-pressed="false">两年</button><button type="button" data-m="36" aria-pressed="false">三年</button>
       </div>
     </div>
@@ -4671,7 +4683,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             const q = s => root.querySelector(s), k = name => root.querySelector(`[data-k="${name}"]`);
             const card = q(".v-card"), toastEl = q(".v-toast");
             const price = q("#nsx-vps-price"), cur = q("#nsx-vps-cur"), rate = q("#nsx-vps-rate"), exp = q("#nsx-vps-exp"), trade = q("#nsx-vps-trade"), prem = q("#nsx-vps-prem");
-            const segBtns = [...root.querySelectorAll(".v-seg button")];
+            const seg = q(".v-seg"), segBtns = [...root.querySelectorAll(".v-seg button")];
+            const pick = i => {
+                i = Math.max(0, Math.min(segBtns.length - 1, i));
+                seg.style.setProperty("--i", i);
+                segBtns.forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
+                const m = +segBtns[i].dataset.m;
+                if (m !== st.months) { st.months = m; calc(); }
+            };
             let toastTimer = 0;
 
             const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -4696,7 +4715,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                 const badge = k("badge");
                 if (raw <= 0) { badge.textContent = "已到期"; badge.style.background = "rgba(255,59,48,.14)"; badge.style.color = "var(--red)"; }
                 else { badge.textContent = `剩余 ${left} 天`; badge.style.background = ""; badge.style.color = ""; }
-                k("bar").style.width = `${pct.toFixed(1)}%`;
+                k("bar").style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
                 k("pct").textContent = `周期剩余 ${pct.toFixed(1)}%`;
                 k("days").textContent = `${left} / ${total} 天`;
                 k("premRow").classList.toggle("on", pm !== 0);
@@ -4716,6 +4735,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                 exp.value = fmt(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 20));
                 st.months = 1; st.cur = "USD";
                 price.value = "10"; cur.value = "USD"; rate.value = String(CUR.USD.r); rate.disabled = false; prem.value = "0";
+                seg.style.setProperty("--i", 0);
                 segBtns.forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.m === 1)));
                 calc();
             };
@@ -4735,7 +4755,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             q(".v-mask").addEventListener("click", close);
             card.addEventListener("mousemove", e => { const r = card.getBoundingClientRect(); card.style.setProperty("--mx", `${e.clientX - r.left}px`); card.style.setProperty("--my", `${e.clientY - r.top}px`); });
             card.addEventListener("mouseleave", () => { card.style.removeProperty("--mx"); card.style.removeProperty("--my"); });
-            segBtns.forEach(b => b.addEventListener("click", () => { st.months = +b.dataset.m; segBtns.forEach(x => x.setAttribute("aria-pressed", String(x === b))); calc(); }));
+            // 点选或按住左右拖动滑块
+            const idxAt = x => { const r = seg.getBoundingClientRect(); return Math.floor((x - r.left - 4) / ((r.width - 8) / segBtns.length)); };
+            let dragging = false;
+            seg.addEventListener("pointerdown", e => { if (e.button) return; dragging = true; seg.classList.add("drag"); seg.setPointerCapture?.(e.pointerId); pick(idxAt(e.clientX)); });
+            seg.addEventListener("pointermove", e => { if (dragging) pick(idxAt(e.clientX)); });
+            const endDrag = () => { dragging = false; seg.classList.remove("drag"); };
+            seg.addEventListener("pointerup", endDrag);
+            seg.addEventListener("pointercancel", endDrag);
+            segBtns.forEach((b, i) => b.addEventListener("keydown", e => {
+                if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); pick(i + (e.key === "ArrowRight" ? 1 : -1)); segBtns[Math.max(0, Math.min(5, i + (e.key === "ArrowRight" ? 1 : -1)))].focus(); }
+            }));
             cur.addEventListener("change", () => { st.cur = cur.value; rate.value = String(CUR[st.cur].r); rate.disabled = st.cur === "CNY"; calc(); });
             [price, rate, exp, trade, prem].forEach(i => i.addEventListener("input", calc));
             q(".v-reset").addEventListener("click", () => { reset(); toast("已重置默认参数"); });
