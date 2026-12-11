@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.34
+// @version      2.6.35
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4581,8 +4581,27 @@ html.nsx-vps-open body :not(#nsx-vps-modal, #nsx-vps-modal *){animation-play-sta
 @media (max-width:639px){
   #nsx-vps-modal{align-items:flex-end;padding:0}
   #nsx-vps-modal .v-card{max-width:none;border-radius:28px 28px 0 0}
-  #nsx-vps-modal .v-grab{display:flex}
-  #nsx-vps-modal .v-body{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+  #nsx-vps-modal .v-grab{display:flex;padding-top:8px}
+  /* 手机上整体压矮约 1/5：收紧留白、间距和控件高度，内容不变 */
+  #nsx-vps-modal .v-head{padding:10px 16px}
+  #nsx-vps-modal .v-logo{width:30px;height:30px}
+  #nsx-vps-modal .v-title{font-size:15px}
+  #nsx-vps-modal .v-sub{font-size:11px;margin-top:0}
+  #nsx-vps-modal .v-x{width:28px;height:28px}
+  #nsx-vps-modal .v-body{padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));gap:10px}
+  #nsx-vps-modal .v-sub-card{padding:12px 14px;border-radius:16px}
+  #nsx-vps-modal .v-cny{font-size:28px}
+  #nsx-vps-modal .v-daily{margin-top:4px}
+  #nsx-vps-modal .v-track{margin-top:10px}
+  #nsx-vps-modal .v-meta{margin-top:4px}
+  #nsx-vps-modal label.v-l{margin-bottom:4px;font-size:11.5px}
+  #nsx-vps-modal .v-seg button{padding:5px 4px}
+  #nsx-vps-modal .v-in{padding:6px 10px}
+  #nsx-vps-modal select.v-in{padding:6px 8px}
+  #nsx-vps-modal .v-pr{padding-top:0}
+  #nsx-vps-modal .v-pr .v-in{padding:5px 10px}
+  #nsx-vps-modal .v-foot{padding-top:2px}
+  #nsx-vps-modal .v-btn{height:36px}
 }
 /* 触屏设备（手机/平板）：卡片用与灵动岛列表相同的玻璃参数；遮罩不再模糊（两层全屏模糊叠加是卡顿主因）。
    弹窗打开时暂停背后页面的 CSS 动画，背景静止后模糊不必每帧重算 */
