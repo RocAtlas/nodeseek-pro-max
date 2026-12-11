@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.37
+// @version      2.6.38
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4544,15 +4544,15 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
 #nsx-vps-modal .v-badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600;background:var(--acc-soft);color:var(--acc)}
 #nsx-vps-modal .v-daily{font-size:11.5px;margin-top:6px;color:var(--t3);text-align:right}
 #nsx-vps-modal .v-track{margin-top:14px;height:6px;border-radius:99px;overflow:hidden;background:var(--seg-bg)}
-#nsx-vps-modal .v-bar{height:100%;border-radius:99px;width:100%;background:linear-gradient(90deg,#007AFF,#34C759);transform-origin:left;transform:scaleX(0);transition:transform .3s}
+#nsx-vps-modal .v-bar{height:100%;border-radius:99px;width:100%;background:linear-gradient(90deg,#007AFF,#34C759);transform-origin:left;transform:scaleX(0);transition:transform .3s;will-change:transform}
 #nsx-vps-modal .v-meta{margin-top:6px;display:flex;justify-content:space-between;font-size:11px;color:var(--t3)}
 #nsx-vps-modal .v-prem{display:none;margin-top:12px;padding-top:10px;align-items:center;justify-content:space-between;font-size:12.5px;border-top:.5px solid var(--div)}
 #nsx-vps-modal .v-prem.on{display:flex}
 #nsx-vps-modal .v-prem b{font-size:15px;color:var(--t1)}
 #nsx-vps-modal label.v-l{display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--t2)}
 /* 续费周期：白色滑块在 6 格间滑动，可点选也可按住左右拖动 */
-#nsx-vps-modal .v-seg{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:4px;border-radius:12px;background:var(--seg-bg);touch-action:pan-y;-webkit-user-select:none;user-select:none}
-#nsx-vps-modal .v-thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 28px) / 6);border-radius:10px;background:var(--seg-on);box-shadow:0 2px 8px rgba(15,23,42,.09),inset 0 .5px 0 rgba(255,255,255,.8);transform:translateX(calc(var(--i,0) * (100% + 4px)));transition:transform .32s var(--vs);pointer-events:none}
+#nsx-vps-modal .v-seg{position:relative;contain:layout;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:4px;border-radius:12px;background:var(--seg-bg);touch-action:pan-y;-webkit-user-select:none;user-select:none}
+#nsx-vps-modal .v-thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 28px) / 6);border-radius:10px;background:var(--seg-on);box-shadow:0 2px 8px rgba(15,23,42,.09),inset 0 .5px 0 rgba(255,255,255,.8);transform:translateX(calc(var(--i,0) * (100% + 4px)));transition:transform .32s var(--vs);pointer-events:none;will-change:transform}
 #nsx-vps-modal .v-seg.drag .v-thumb{transition-duration:.16s}
 #nsx-vps-modal .v-seg button{position:relative;z-index:1;padding:6px 4px;border-radius:10px;font-size:12.5px;font-weight:500;color:var(--t2);border:0;background:transparent;cursor:pointer;transition:color .18s;-webkit-tap-highlight-color:transparent}
 #nsx-vps-modal .v-seg button[aria-pressed="true"]{color:var(--t1);font-weight:600}
@@ -4695,12 +4695,18 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
             const card = q(".v-card"), toastEl = q(".v-toast");
             const price = q("#nsx-vps-price"), cur = q("#nsx-vps-cur"), rate = q("#nsx-vps-rate"), exp = q("#nsx-vps-exp"), trade = q("#nsx-vps-trade"), prem = q("#nsx-vps-prem");
             const seg = q(".v-seg"), segBtns = [...root.querySelectorAll(".v-seg button")];
+            // 拖动时 pointermove 很密：格子没变就直接返回；只改前后两个按钮；calc 合并到下一帧只跑一次
+            let segIdx = 0, calcRaf = 0;
+            const calcSoon = () => { if (!calcRaf) calcRaf = requestAnimationFrame(() => { calcRaf = 0; calc(); }); };
             const pick = i => {
                 i = Math.max(0, Math.min(segBtns.length - 1, i));
+                if (i === segIdx) return;
+                segBtns[segIdx].setAttribute("aria-pressed", "false");
+                segBtns[i].setAttribute("aria-pressed", "true");
+                segIdx = i;
                 seg.style.setProperty("--i", i);
-                segBtns.forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
-                const m = +segBtns[i].dataset.m;
-                if (m !== st.months) { st.months = m; calc(); }
+                st.months = +segBtns[i].dataset.m;
+                calcSoon();
             };
             let toastTimer = 0;
 
@@ -4746,7 +4752,7 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
                 exp.value = fmt(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 20));
                 st.months = 1; st.cur = "USD";
                 price.value = "10"; cur.value = "USD"; rate.value = String(CUR.USD.r); rate.disabled = false; prem.value = ""; st.rateEdited = false;
-                seg.style.setProperty("--i", 0);
+                seg.style.setProperty("--i", 0); segIdx = 0;
                 segBtns.forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.m === 1)));
                 calc();
             };
