@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.41
+// @version      2.6.42
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -7110,7 +7110,8 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             if (!AI && mod.id === "aiComment") return;
             define(mod);
         });
-        define(vpsCalc);
+        // VPS 剩余价值计算器暂时隐藏入口：不注册模块（不加悬浮按钮、设置里也不显示开关），代码保留，恢复时去掉注释即可
+        // define(vpsCalc);
         // 通知中心设置（只提供设置项，功能在 startNoticeCenter 里读取）；默认值沿用旧版存在 localStorage 的选择
         define({
             id: "noticeCenter",
