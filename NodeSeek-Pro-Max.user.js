@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.39
+// @version      2.6.40
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4763,8 +4763,8 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
             const open = () => {
                 if (!root.isConnected) document.body.appendChild(root);
                 // 清掉上次下拉收起留下的行内样式，入场动画重新生效
-                ["animation", "transition", "transform"].forEach(p => card.style.removeProperty(p));
-                ["transition", "opacity"].forEach(p => q(".v-mask").style.removeProperty(p));
+                ["animation", "transition", "transform", "will-change"].forEach(p => card.style.removeProperty(p));
+                ["transition", "opacity", "will-change"].forEach(p => q(".v-mask").style.removeProperty(p));
                 if (!st.inited) { st.inited = true; reset(); } else calc();
                 loadRates();
                 root.classList.add("open");
@@ -4788,6 +4788,8 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
                 sheet = { y0: e.clientY, dy: 0, h: card.offsetHeight, ly: e.clientY, lt: e.timeStamp, v: 0 };
                 // 卡片的入场动画 fill 为 both，会压住行内 transform，拖动时先关掉动画
                 card.style.animation = "none"; card.style.transition = "none"; mask.style.transition = "none";
+                // 按下时就把卡片和遮罩提到独立合成层，避免第一次移动时才建层造成的顿挫
+                card.style.willChange = "transform"; mask.style.willChange = "opacity";
                 e.currentTarget.setPointerCapture?.(e.pointerId);
             };
             const sheetMove = e => {
@@ -4795,12 +4797,20 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
                 const dt = e.timeStamp - sheet.lt;
                 if (dt > 0) { sheet.v = (e.clientY - sheet.ly) / dt; sheet.ly = e.clientY; sheet.lt = e.timeStamp; }
                 sheet.dy = Math.max(0, e.clientY - sheet.y0);
+                // 一帧只写一次样式：同一帧里多次 pointermove 只取最后的位置
+                if (!sheetRaf) sheetRaf = requestAnimationFrame(sheetPaint);
+            };
+            let sheetRaf = 0;
+            const sheetPaint = () => {
+                sheetRaf = 0;
+                if (!sheet) return;
                 card.style.transform = `translate3d(0,${sheet.dy}px,0)`;
                 mask.style.opacity = String(1 - Math.min(1, sheet.dy / sheet.h));
             };
             const sheetUp = e => {
                 if (!sheet) return;
                 const { dy, h, v } = sheet; sheet = null;
+                if (sheetRaf) { cancelAnimationFrame(sheetRaf); sheetRaf = 0; }
                 const shut = e.type !== "pointercancel" && (dy > h / 4 || (v > 0.5 && dy > 24));
                 card.style.transition = `transform .28s ${SHEET_EASE}`; mask.style.transition = "opacity .28s";
                 if (shut) {
@@ -4808,6 +4818,8 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
                     setTimeout(close, 280);
                 } else {
                     card.style.transform = ""; mask.style.opacity = "";
+                    // 弹回动画结束后撤掉 will-change，不长期占用合成层内存
+                    setTimeout(() => { if (!sheet) { card.style.removeProperty("will-change"); mask.style.removeProperty("will-change"); } }, 300);
                 }
             };
             [q(".v-grab"), q(".v-head")].forEach(el => {
