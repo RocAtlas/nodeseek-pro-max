@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.43
+// @version      2.6.44
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4770,8 +4770,27 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
                 root.classList.add("open");
                 document.documentElement.classList.add("nsx-vps-open");
                 document.addEventListener("keydown", onKey);
+                window.visualViewport?.addEventListener("resize", repaintSoon);
+                window.addEventListener("resize", repaintSoon);
             };
-            const close = () => { root.classList.remove("open"); document.documentElement.classList.remove("nsx-vps-open"); document.removeEventListener("keydown", onKey); };
+            const close = () => {
+                root.classList.remove("open"); document.documentElement.classList.remove("nsx-vps-open"); document.removeEventListener("keydown", onKey);
+                window.visualViewport?.removeEventListener("resize", repaintSoon);
+                window.removeEventListener("resize", repaintSoon);
+                clearTimeout(repaintTimer);
+            };
+            // 手机键盘弹出/收起会改变 visualViewport 尺寸。Android Chrome 在 html overflow:hidden + backdrop-filter 下，
+            // 键盘让出来的那块有时不重绘（整块白，连遮罩都没有）。尺寸稳定 150ms 后给 #nsx-vps-modal 加一帧 will-change:transform
+            // 再撤掉，强制整个弹窗重新栅格化；不改 display，输入框不会失焦
+            let repaintTimer = 0;
+            function repaintSoon() {
+                clearTimeout(repaintTimer);
+                repaintTimer = setTimeout(() => {
+                    if (!root.classList.contains("open")) return;
+                    root.style.willChange = "transform";
+                    requestAnimationFrame(() => requestAnimationFrame(() => root.style.removeProperty("will-change")));
+                }, 150);
+            }
 
             btn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); open(); });
             btn.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
