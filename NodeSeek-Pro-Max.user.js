@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.46
+// @version      2.6.47
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -5009,7 +5009,8 @@ html.nsx-vps-open{overflow:hidden!important;overscroll-behavior:none}
                     c.beginPath(); c.moveTo(px, sy + 128); c.lineTo(px + pw, sy + 128); c.stroke();
                     c.textAlign = "left"; c.fillStyle = dark ? "#CBD5E1" : "#334155"; c.font = `600 12.5px ${F}`;
                     c.fillText(s.prem > 0 ? `含溢价 (+¥${s.prem}) 交易参考总价` : `含折价 (-¥${Math.abs(s.prem)}) 交易参考总价`, px, sy + 151);
-                    c.textAlign = "right"; c.fillStyle = dark ? "#30D158" : "#16A34A"; c.font = `700 16px ${F}`;
+                    // 与弹窗一致：溢价黑红色、折价墨绿色，18px（深色主题用亮一些的同色系）
+                    c.textAlign = "right"; c.fillStyle = s.prem > 0 ? (dark ? "#e0625c" : "#8b1c1c") : (dark ? "#4cbf86" : "#1e6b45"); c.font = `700 18px ${F}`;
                     c.fillText(`¥${s.withPrem.toFixed(2)}`, px + pw, sy + 152);
                 }
 
