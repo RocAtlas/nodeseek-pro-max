@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.40
+// @version      2.6.41
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -10675,20 +10675,39 @@ function calculateSafety(input,now=Date.now()){
                     } catch(error){ctx.ui.error?.(error.message||'快捷回复失败');}
                     finally{setTimeout(()=>{sending=false;},1800);}
                 };
-                const choose = meta => {
-                    const anchor=meta.querySelector('.nsx-floor-quick');
+                // 预设列表弹层：楼层「快回」（点击即发送）和编辑器工具栏按钮（点击插入）共用
+                const openPresets = (anchor, title, label, onPick) => {
                     if(popoverAnchor===anchor){closePopover();return;}
                     closePopover();if(!anchor||sending)return;
                     popoverAnchor=anchor;anchor.setAttribute('aria-expanded','true');
-                    popover=make('div',null,'nsx-reply-popover');popover.setAttribute('role','dialog');popover.setAttribute('aria-label','选择内容立即回复');
-                    popover.append(make('div','快捷回复 · 点击即发送','nsx-reply-popover-title'));
+                    popover=make('div',null,'nsx-reply-popover');popover.setAttribute('role','dialog');popover.setAttribute('aria-label',label);
+                    popover.append(make('div',title,'nsx-reply-popover-title'));
                     const items=readPresets();
                     if(!items.length)popover.append(make('p','暂无预设，请在设置中添加'));
                     for(const item of items){
                         const button=make('button',item.text,'nsx-reply-preset');button.type='button';
-                        button.onclick=e=>{e.preventDefault();e.stopPropagation();closePopover();sendPreset(meta,item);};popover.append(button);
+                        button.addEventListener('mousedown',e=>e.preventDefault()); // 不抢编辑器焦点，插入位置保持在光标处
+                        button.onclick=e=>{e.preventDefault();e.stopPropagation();closePopover();onPick(item);};popover.append(button);
                     }
                     document.body.append(popover);positionPopover();
+                };
+                const choose = meta => openPresets(meta.querySelector('.nsx-floor-quick'),'快捷回复 · 点击即发送','选择内容立即回复',item=>sendPreset(meta,item));
+                // 编辑器工具栏（表情按钮左边）：选中的预设插到光标处，不自动发送
+                const insertPreset = (btn, item) => {
+                    const editor=btn.closest('.md-editor')||document.querySelector('.md-editor');
+                    const cm=editor?.querySelector('.CodeMirror')?.CodeMirror;
+                    if(cm){cm.focus();cm.replaceSelection(item.text);return;}
+                    const ta=editor?.querySelector('textarea');if(!ta)return;
+                    const a=ta.selectionStart??ta.value.length,b=ta.selectionEnd??a;
+                    ta.value=ta.value.slice(0,a)+item.text+ta.value.slice(b);ta.selectionStart=ta.selectionEnd=a+item.text.length;
+                    ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();
+                };
+                const makeEditorButton = () => {
+                    const btn=make('div',null,'nsx-stk-btn nsx-editor-quick');btn.title='快捷回复';btn.setAttribute('role','button');btn.setAttribute('aria-label','快捷回复');btn.setAttribute('aria-expanded','false');
+                    btn.innerHTML=postActionIcon('quickReply');
+                    btn.addEventListener('mousedown',e=>e.preventDefault());
+                    btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openPresets(btn,'快捷回复 · 点击插入','选择内容插入编辑器',item=>insertPreset(btn,item));});
+                    return btn;
                 };
                 const scan = () => {
                     // Expose the visual editor inside the existing settings dialog.
@@ -10701,6 +10720,9 @@ function calculateSafety(input,now=Date.now()){
                         let button=meta.querySelector('.nsx-floor-quick');
                         if(!button){button=make('button','','nsx-floor-quick');button.innerHTML=postActionIcon('quickReply')+'<span>快回</span>';button.setAttribute('aria-label','快回');button.type='button';button.onclick=e=>{e.preventDefault();e.stopPropagation();choose(meta);};}
                         if(pm.nextElementSibling!==button)pm.after(button);
+                    });
+                    document.querySelectorAll('.md-editor .nsx-stk-btn:not(.nsx-editor-quick)').forEach(stk=>{
+                        if(!stk.previousElementSibling?.classList.contains('nsx-editor-quick'))stk.before(makeEditorButton());
                     });
                 };
                 scan();let pending=false;
