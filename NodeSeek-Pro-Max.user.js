@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.30
+// @version      2.6.31
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -3502,7 +3502,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                     const slot = navToolsSlot();
                     if (slot) {
                         trigger.classList.add("nsx-settings-in-nav");
-                        if (slot.firstElementChild !== trigger) slot.prepend(trigger);
+                        // VPS 计算器按钮紧贴在设置左边，它排第一、设置排第二也算到位
+                        const first = slot.firstElementChild;
+                        if (!(first === trigger || (first?.id === "nsx-vps-calc" && first.nextElementSibling === trigger))) slot.prepend(trigger);
                         const tools = document.getElementById("nsx-mobile-tools-button");
                         if (tools && tools.previousElementSibling !== trigger) trigger.after(tools);
                         return;
@@ -3536,8 +3538,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                     return;
                 }
             };
+            // VPS 剩余价值计算器按钮（模块 vpsCalc 创建）始终跟在设置按钮左边
+            const placeCalc = () => {
+                const calc = document.getElementById("nsx-vps-calc");
+                if (!calc || !trigger.parentElement) return;
+                if (calc.nextElementSibling !== trigger) trigger.before(calc);
+                const inNav = trigger.classList.contains("nsx-settings-in-nav");
+                if (calc.classList.contains("nsx-vps-in-nav") !== inNav) calc.classList.toggle("nsx-vps-in-nav", inNav);
+            };
+            const mountAll = () => { mount(); placeCalc(); };
             mount();
-            const observe = new MutationObserver(debounce(mount, 80));
+            const observe = new MutationObserver(debounce(mountAll, 80));
             observe.observe(mobileClient ? document.body : (document.querySelector("#nsk-head") || document.body), { childList: true, subtree: true });
 
         }
@@ -4464,6 +4475,414 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         __proto__: null,
         default: timeChinese
     }, Symbol.toStringTag, { value: 'Module' }));
+
+    /* ==========================================================================
+       [ 🧭 辅助工具 ] - VPS 剩余价值计算器（液态玻璃弹窗，按钮在脚本设置左边）
+       ========================================================================== */
+    const vpsCalc = {
+        id: "vpsCalc",
+        order: 900,
+        cfg: { vps_calc: { enabled: true } },
+        meta: { vps_calc: { label: "VPS 剩余价值计算器", group: "🧭 辅助工具" } },
+        match: ctx => ctx.store.get("vps_calc.enabled", true),
+        init(ctx) {
+            if (document.getElementById("nsx-vps-calc")) return;
+            const CUR = { USD: { s: "$", r: 7.25 }, CNY: { s: "¥", r: 1 }, EUR: { s: "€", r: 7.85 }, GBP: { s: "£", r: 9.2 }, HKD: { s: "HK$", r: 0.93 }, JPY: { s: "¥", r: 0.048 } };
+            const CYCLE = { 1: "月付", 3: "季付", 6: "半年付", 12: "年付", 24: "两年付", 36: "三年付" };
+            const st = { months: 1, cur: "USD", summary: "", snap: null, inited: false };
+            const isDark = () => document.body.classList.contains("dark-layout") || document.documentElement.classList.contains("dark");
+
+            addStyle("nsx-vps-calc-style", `
+#nsx-vps-calc{display:inline-block;width:20px;height:20px;vertical-align:middle;margin-inline-end:10px;cursor:pointer;color:#007aff;transition:opacity .15s}
+#nsx-vps-calc:hover{opacity:.75}
+:is(.dark-layout,.dark) #nsx-vps-calc{color:#0a84ff}
+#nsx-vps-calc.nsx-vps-in-nav{margin:0;padding:4px 6px;width:auto;height:auto;box-sizing:content-box}
+#nsx-vps-calc.nsx-vps-in-nav svg{width:20px;height:20px;display:block}
+#nsx-icon-group>#nsx-vps-calc{display:grid;place-items:center;box-sizing:border-box;align-self:stretch;width:var(--nsx-head-cell,30px);min-width:var(--nsx-head-cell,30px);flex:0 0 var(--nsx-head-cell,30px);height:auto;margin:0;border-inline-start:var(--nsx-head-divider,1px solid rgba(128,128,128,.18))}
+#nsx-icon-group>#nsx-vps-calc svg{width:20px;height:20px}
+#nsx-vps-calc>svg{width:100%;height:100%;display:block}
+
+#nsx-vps-modal{
+  --vf:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB","Inter",system-ui,sans-serif;
+  --vs:cubic-bezier(.22,1,.36,1);
+  --modal-bg:linear-gradient(145deg,rgba(255,255,255,.74) 0%,rgba(255,255,255,.46) 52%,rgba(255,255,255,.62) 100%);
+  --inner-bg:rgba(255,255,255,.5);--input-bg:rgba(255,255,255,.62);--rim:rgba(255,255,255,.58);--div:rgba(15,23,42,.08);
+  --spec:inset 0 .5px 0 rgba(255,255,255,.88),inset 0 -.5px 0 rgba(15,23,42,.05);
+  --shadow:0 24px 56px -14px rgba(15,23,42,.16),0 6px 18px -4px rgba(56,189,248,.1),0 0 0 .5px rgba(15,23,42,.06);
+  --glare:rgba(255,255,255,.55);--seg-bg:rgba(15,23,42,.065);--seg-on:rgba(255,255,255,.92);
+  --t1:#0F172A;--t2:#475569;--t3:#64748B;--acc:#007AFF;--acc-soft:rgba(0,122,255,.12);--red:#FF3B30;
+  position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;padding:16px;
+  font-family:var(--vf);color:var(--t1);-webkit-font-smoothing:antialiased;line-height:1.5;text-align:left
+}
+:is(.dark-layout,.dark) #nsx-vps-modal{
+  --modal-bg:linear-gradient(145deg,rgba(30,38,56,.72) 0%,rgba(18,24,38,.62) 52%,rgba(26,34,52,.68) 100%);
+  --inner-bg:rgba(255,255,255,.055);--input-bg:rgba(255,255,255,.075);--rim:rgba(255,255,255,.16);--div:rgba(255,255,255,.09);
+  --spec:inset 0 .5px 0 rgba(255,255,255,.24),inset 0 -.5px 0 rgba(0,0,0,.35);
+  --shadow:0 28px 64px -14px rgba(0,0,0,.68),0 8px 24px rgba(10,132,255,.12),0 0 0 .5px rgba(255,255,255,.08);
+  --glare:rgba(255,255,255,.18);--seg-bg:rgba(255,255,255,.08);--seg-on:rgba(255,255,255,.18);
+  --t1:#F8FAFC;--t2:#CBD5E1;--t3:#94A3B8;--acc:#0A84FF;--acc-soft:rgba(10,132,255,.22);--red:#FF453A
+}
+#nsx-vps-modal.open{display:flex}
+#nsx-vps-modal *{box-sizing:border-box}
+#nsx-vps-modal :is(input,select,button){font-family:inherit;margin:0;line-height:normal}
+#nsx-vps-modal .v-mask{position:fixed;inset:0;background:rgba(15,23,42,.22);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+:is(.dark-layout,.dark) #nsx-vps-modal .v-mask{background:rgba(0,0,0,.48)}
+#nsx-vps-modal .v-card{position:relative;z-index:1;width:100%;max-width:460px;border-radius:26px;background:var(--modal-bg);backdrop-filter:blur(30px) saturate(215%) brightness(1.03);-webkit-backdrop-filter:blur(30px) saturate(215%) brightness(1.03);border:.5px solid var(--rim);box-shadow:var(--shadow),var(--spec);overflow:hidden;animation:nsx-vps-in .36s var(--vs) both}
+@keyframes nsx-vps-in{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+#nsx-vps-modal .v-glare{position:absolute;inset:0;pointer-events:none;z-index:0}
+#nsx-vps-modal .v-glare::before{content:"";position:absolute;inset:0;background:radial-gradient(260px circle at var(--mx,18%) var(--my,12%),var(--glare),transparent 68%);opacity:.75}
+#nsx-vps-modal .v-glare::after{content:"";position:absolute;top:0;left:14%;right:14%;height:.5px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);opacity:.6}
+#nsx-vps-modal .v-grab{display:none;position:relative;z-index:1;justify-content:center;padding-top:10px}
+#nsx-vps-modal .v-grab i{width:36px;height:4px;border-radius:99px;background:var(--div)}
+#nsx-vps-modal .v-head{position:relative;z-index:1;padding:16px 20px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:.5px solid var(--div)}
+#nsx-vps-modal .v-head-l{display:flex;align-items:center;gap:10px}
+#nsx-vps-modal .v-logo{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--acc)}
+#nsx-vps-modal .v-title{font-size:16px;font-weight:700;letter-spacing:-.01em;line-height:1.25;color:var(--t1);margin:0}
+#nsx-vps-modal .v-sub{font-size:11.5px;margin-top:2px;color:var(--t3)}
+#nsx-vps-modal .v-x{width:32px;height:32px;border-radius:50%;border:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:var(--seg-bg);color:var(--t2);padding:0;transition:opacity .15s}
+#nsx-vps-modal .v-x:hover{opacity:.8}
+#nsx-vps-modal .v-body{position:relative;z-index:1;padding:20px;max-height:82vh;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+#nsx-vps-modal .v-sub-card{background:var(--inner-bg);border:.5px solid var(--div);border-radius:18px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.45);padding:16px}
+:is(.dark-layout,.dark) #nsx-vps-modal .v-sub-card{box-shadow:inset 0 .5px 0 rgba(255,255,255,.08)}
+#nsx-vps-modal .v-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#nsx-vps-modal .v-cap{font-size:11.5px;font-weight:500;color:var(--t3)}
+#nsx-vps-modal .v-amt{margin-top:2px;display:flex;align-items:baseline;gap:6px}
+#nsx-vps-modal .v-cny{font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1;color:var(--acc)}
+#nsx-vps-modal .v-orig{font-size:13px;font-weight:500;color:var(--t3)}
+#nsx-vps-modal .v-num{font-variant-numeric:tabular-nums}
+#nsx-vps-modal .v-badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600;background:var(--acc-soft);color:var(--acc)}
+#nsx-vps-modal .v-daily{font-size:11.5px;margin-top:6px;color:var(--t3);text-align:right}
+#nsx-vps-modal .v-track{margin-top:14px;height:6px;border-radius:99px;overflow:hidden;background:var(--seg-bg)}
+#nsx-vps-modal .v-bar{height:100%;border-radius:99px;width:0;background:linear-gradient(90deg,#007AFF,#34C759);transition:width .3s}
+#nsx-vps-modal .v-meta{margin-top:6px;display:flex;justify-content:space-between;font-size:11px;color:var(--t3)}
+#nsx-vps-modal .v-prem{display:none;margin-top:12px;padding-top:10px;align-items:center;justify-content:space-between;font-size:12.5px;border-top:.5px solid var(--div)}
+#nsx-vps-modal .v-prem.on{display:flex}
+#nsx-vps-modal .v-prem b{font-size:15px;color:var(--t1)}
+#nsx-vps-modal label.v-l{display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--t2)}
+#nsx-vps-modal .v-seg{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:4px;border-radius:12px;background:var(--seg-bg)}
+#nsx-vps-modal .v-seg button{padding:6px 4px;border-radius:10px;font-size:12.5px;font-weight:500;color:var(--t2);border:0;background:transparent;cursor:pointer;transition:background-color .18s,color .18s,box-shadow .18s}
+#nsx-vps-modal .v-seg button[aria-pressed="true"]{background:var(--seg-on);color:var(--t1);font-weight:600;box-shadow:0 2px 8px rgba(15,23,42,.09),inset 0 .5px 0 rgba(255,255,255,.8)}
+#nsx-vps-modal .v-g3{display:grid;grid-template-columns:5fr 3fr 4fr;gap:10px}
+#nsx-vps-modal .v-g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#nsx-vps-modal .v-in{width:100%;height:auto;background:var(--input-bg);color:var(--t1);border:.5px solid var(--div);border-radius:12px;padding:8px 12px;font-size:14px;outline:none;box-shadow:none;transition:border-color .18s,box-shadow .18s}
+#nsx-vps-modal .v-in:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+#nsx-vps-modal .v-in:disabled{opacity:.6}
+#nsx-vps-modal select.v-in{padding:8px 10px;font-size:13.5px;cursor:pointer}
+#nsx-vps-modal input[type="date"].v-in{font-size:13px}
+:is(.dark-layout,.dark) #nsx-vps-modal :is(input[type="date"],select){color-scheme:dark}
+#nsx-vps-modal .v-b{font-weight:600}
+#nsx-vps-modal .v-pr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:4px}
+#nsx-vps-modal .v-pr label{font-size:12px;font-weight:600;color:var(--t2);flex-shrink:0}
+#nsx-vps-modal .v-pr .v-in{width:176px;padding:6px 12px;font-size:13.5px;text-align:right}
+#nsx-vps-modal .v-foot{padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#nsx-vps-modal .v-foot>div{display:flex;gap:8px}
+#nsx-vps-modal .v-btn{height:40px;padding:0 16px;border-radius:99px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer;flex-shrink:0;transition:transform .14s var(--vs),background-color .16s,opacity .16s}
+#nsx-vps-modal .v-btn:active{transform:scale(.98)}
+#nsx-vps-modal .v-reset{font-weight:500;background:var(--inner-bg);color:var(--t2);border:.5px solid var(--div)}
+#nsx-vps-modal .v-reset:hover{background:var(--acc-soft);color:var(--acc)}
+#nsx-vps-modal .v-copy{background:var(--inner-bg);color:var(--acc);border:.5px solid var(--rim);box-shadow:0 4px 14px -4px rgba(15,23,42,.08),inset 0 .5px 0 rgba(255,255,255,.72)}
+:is(.dark-layout,.dark) #nsx-vps-modal .v-copy{box-shadow:0 4px 14px -4px rgba(0,0,0,.35),inset 0 .5px 0 rgba(255,255,255,.14)}
+#nsx-vps-modal .v-copy:hover{background:var(--acc-soft)}
+#nsx-vps-modal .v-shot{background:linear-gradient(180deg,rgba(0,122,255,.92),rgba(0,108,235,.98));color:#fff;border:.5px solid rgba(255,255,255,.35);box-shadow:0 8px 20px -5px rgba(0,122,255,.45),inset 0 .5px 0 rgba(255,255,255,.5)}
+#nsx-vps-modal .v-shot:hover{opacity:.94}
+#nsx-vps-modal .v-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;pointer-events:none;z-index:2;padding:8px 16px;border-radius:99px;font-size:13px;font-weight:500;background:rgba(15,23,42,.86);color:#fff;backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:.5px solid rgba(255,255,255,.16);box-shadow:0 16px 38px rgba(0,0,0,.28);transition:transform .3s cubic-bezier(.32,.72,0,1),opacity .2s;white-space:nowrap}
+#nsx-vps-modal .v-toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:639px){
+  #nsx-vps-modal{align-items:flex-end;padding:0}
+  #nsx-vps-modal .v-card{max-width:none;border-radius:28px 28px 0 0}
+  #nsx-vps-modal .v-grab{display:flex}
+  #nsx-vps-modal .v-body{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+}
+`);
+
+            const ICON_CALC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="3"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/><line x1="8" y1="19" x2="12" y2="19"/><line x1="16" y1="19" x2="16.01" y2="19"/></svg>`;
+
+            // 顶栏按钮
+            const btn = document.createElement("span");
+            btn.id = "nsx-vps-calc";
+            btn.setAttribute("role", "button");
+            btn.setAttribute("tabindex", "0");
+            btn.setAttribute("aria-label", "VPS 剩余价值计算器");
+            btn.setAttribute("aria-haspopup", "dialog");
+            btn.title = "VPS 剩余价值计算器";
+            btn.innerHTML = ICON_CALC;
+
+            // 弹窗
+            const root = document.createElement("div");
+            root.id = "nsx-vps-modal";
+            root.setAttribute("role", "dialog");
+            root.setAttribute("aria-modal", "true");
+            root.setAttribute("aria-labelledby", "nsx-vps-title");
+            root.innerHTML = `
+<div class="v-mask"></div>
+<div class="v-card">
+  <div class="v-glare" aria-hidden="true"></div>
+  <div class="v-grab"><i></i></div>
+  <div class="v-head">
+    <div class="v-head-l">
+      <span class="v-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg></span>
+      <div><h2 class="v-title" id="nsx-vps-title">VPS 剩余价值计算</h2><div class="v-sub">按自然日精准折算 · 支持汇率与溢价</div></div>
+    </div>
+    <button type="button" class="v-x" aria-label="关闭计算器"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+  </div>
+  <div class="v-body">
+    <div class="v-sub-card">
+      <div class="v-row">
+        <div>
+          <div class="v-cap">当前剩余价值</div>
+          <div class="v-amt"><span class="v-cny v-num" data-k="cny">¥0.00</span><span class="v-orig v-num" data-k="orig"></span></div>
+        </div>
+        <div style="text-align:right">
+          <span class="v-badge v-num" data-k="badge">剩余 0 天</span>
+          <div class="v-daily v-num" data-k="daily">日均 ¥0.00/天</div>
+        </div>
+      </div>
+      <div class="v-track"><div class="v-bar" data-k="bar"></div></div>
+      <div class="v-meta v-num"><span data-k="pct">周期剩余 0%</span><span data-k="days">0 / 30 天</span></div>
+      <div class="v-prem v-num" data-k="premRow"><span data-k="premLabel" style="color:var(--t2)">含溢价参考总价</span><b data-k="premTotal">¥0.00</b></div>
+    </div>
+    <div>
+      <label class="v-l">续费周期</label>
+      <div class="v-seg" role="group" aria-label="续费周期">
+        <button type="button" data-m="1" aria-pressed="true">月付</button><button type="button" data-m="3" aria-pressed="false">季付</button><button type="button" data-m="6" aria-pressed="false">半年</button><button type="button" data-m="12" aria-pressed="false">年付</button><button type="button" data-m="24" aria-pressed="false">两年</button><button type="button" data-m="36" aria-pressed="false">三年</button>
+      </div>
+    </div>
+    <div class="v-g3">
+      <div><label class="v-l" for="nsx-vps-price">续费金额</label><input id="nsx-vps-price" class="v-in v-b v-num" type="number" min="0" step="0.01" placeholder="10.00"></div>
+      <div><label class="v-l" for="nsx-vps-cur">币种</label><select id="nsx-vps-cur" class="v-in">${Object.keys(CUR).map(k => `<option value="${k}">${k} ${CUR[k].s.replace("HK", "")}</option>`).join("")}</select></div>
+      <div><label class="v-l" for="nsx-vps-rate">参考汇率</label><input id="nsx-vps-rate" class="v-in v-num" type="number" min="0.0001" step="0.01"></div>
+    </div>
+    <div class="v-g2">
+      <div><label class="v-l" for="nsx-vps-exp">到期日期</label><input id="nsx-vps-exp" class="v-in v-num" type="date"></div>
+      <div><label class="v-l" for="nsx-vps-trade">交易日期</label><input id="nsx-vps-trade" class="v-in v-num" type="date"></div>
+    </div>
+    <div class="v-pr"><label for="nsx-vps-prem">溢价 / 折价 (¥)</label><input id="nsx-vps-prem" class="v-in v-num" type="number" step="1" placeholder="0（正数溢价 / 负数折价）"></div>
+    <div class="v-foot">
+      <button type="button" class="v-btn v-reset">重置</button>
+      <div>
+        <button type="button" class="v-btn v-copy"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>复制文案</span></button>
+        <button type="button" class="v-btn v-shot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><span>快速截图</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="v-toast" aria-live="polite"></div>`;
+
+            const q = s => root.querySelector(s), k = name => root.querySelector(`[data-k="${name}"]`);
+            const card = q(".v-card"), toastEl = q(".v-toast");
+            const price = q("#nsx-vps-price"), cur = q("#nsx-vps-cur"), rate = q("#nsx-vps-rate"), exp = q("#nsx-vps-exp"), trade = q("#nsx-vps-trade"), prem = q("#nsx-vps-prem");
+            const segBtns = [...root.querySelectorAll(".v-seg button")];
+            let toastTimer = 0;
+
+            const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            const parse = s => { const p = (s || "").split("-").map(Number); return p.length === 3 && !p.some(Number.isNaN) ? new Date(p[0], p[1] - 1, p[2]) : null; };
+            const addMonths = (d, m) => new Date(d.getFullYear(), d.getMonth() + m, d.getDate());
+            const diff = (a, b) => Math.round((Date.UTC(a.getFullYear(), a.getMonth(), a.getDate()) - Date.UTC(b.getFullYear(), b.getMonth(), b.getDate())) / 86400000);
+            const toast = msg => {
+                toastEl.textContent = msg; toastEl.classList.add("on");
+                clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("on"), 2400);
+            };
+
+            const calc = () => {
+                const p = Math.max(0, parseFloat(price.value) || 0), r = Math.max(0, parseFloat(rate.value) || 0), pm = parseFloat(prem.value) || 0;
+                const c = CUR[st.cur] || CUR.USD, e = parse(exp.value), t = parse(trade.value);
+                if (!e || !t) { k("cny").textContent = "¥0.00"; k("orig").textContent = ""; k("badge").textContent = "请选择日期"; st.snap = null; return; }
+                const total = Math.max(1, diff(e, addMonths(e, -st.months))), raw = diff(e, t), left = Math.max(0, raw);
+                const pct = Math.min(100, Math.max(0, left / total * 100));
+                const orig = p * left / total, cny = orig * r, daily = p * r / total, withPrem = Math.max(0, cny + pm);
+                k("cny").textContent = `¥${cny.toFixed(2)}`;
+                k("orig").textContent = st.cur === "CNY" ? "" : `≈ ${c.s}${orig.toFixed(2)}`;
+                k("daily").textContent = `日均 ¥${daily.toFixed(2)}/天`;
+                const badge = k("badge");
+                if (raw <= 0) { badge.textContent = "已到期"; badge.style.background = "rgba(255,59,48,.14)"; badge.style.color = "var(--red)"; }
+                else { badge.textContent = `剩余 ${left} 天`; badge.style.background = ""; badge.style.color = ""; }
+                k("bar").style.width = `${pct.toFixed(1)}%`;
+                k("pct").textContent = `周期剩余 ${pct.toFixed(1)}%`;
+                k("days").textContent = `${left} / ${total} 天`;
+                k("premRow").classList.toggle("on", pm !== 0);
+                if (pm !== 0) {
+                    k("premLabel").textContent = pm > 0 ? `含溢价 (+¥${pm}) 参考总价` : `含折价 (-¥${Math.abs(pm)}) 参考总价`;
+                    k("premTotal").textContent = `¥${withPrem.toFixed(2)}`;
+                }
+                const cycleText = CYCLE[st.months] || `${st.months}个月`;
+                const premSuffix = pm !== 0 ? ` · ${pm > 0 ? "溢价" : "折价"} ¥${Math.abs(pm)} · 参考总价 ¥${withPrem.toFixed(2)}` : "";
+                st.summary = `【VPS 剩余价值】续费 ${c.s}${p.toFixed(2)}/${cycleText} · 到期 ${exp.value} · 剩余 ${left} 天 · 剩余价值 ¥${cny.toFixed(2)}${premSuffix}`;
+                st.snap = { cny, orig, sym: c.s, cur: st.cur, price: p, rate: r, cycleText, left, total, pct, daily, expStr: exp.value, tradeStr: trade.value, prem: pm, withPrem };
+            };
+
+            const reset = () => {
+                const now = new Date();
+                trade.value = fmt(now);
+                exp.value = fmt(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 20));
+                st.months = 1; st.cur = "USD";
+                price.value = "10"; cur.value = "USD"; rate.value = String(CUR.USD.r); rate.disabled = false; prem.value = "0";
+                segBtns.forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.m === 1)));
+                calc();
+            };
+
+            const onKey = e => { if (e.key === "Escape") close(); };
+            const open = () => {
+                if (!root.isConnected) document.body.appendChild(root);
+                if (!st.inited) { st.inited = true; reset(); } else calc();
+                root.classList.add("open");
+                document.addEventListener("keydown", onKey);
+            };
+            const close = () => { root.classList.remove("open"); document.removeEventListener("keydown", onKey); };
+
+            btn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); open(); });
+            btn.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+            q(".v-x").addEventListener("click", close);
+            q(".v-mask").addEventListener("click", close);
+            card.addEventListener("mousemove", e => { const r = card.getBoundingClientRect(); card.style.setProperty("--mx", `${e.clientX - r.left}px`); card.style.setProperty("--my", `${e.clientY - r.top}px`); });
+            card.addEventListener("mouseleave", () => { card.style.removeProperty("--mx"); card.style.removeProperty("--my"); });
+            segBtns.forEach(b => b.addEventListener("click", () => { st.months = +b.dataset.m; segBtns.forEach(x => x.setAttribute("aria-pressed", String(x === b))); calc(); }));
+            cur.addEventListener("change", () => { st.cur = cur.value; rate.value = String(CUR[st.cur].r); rate.disabled = st.cur === "CNY"; calc(); });
+            [price, rate, exp, trade, prem].forEach(i => i.addEventListener("input", calc));
+            q(".v-reset").addEventListener("click", () => { reset(); toast("已重置默认参数"); });
+
+            const fallbackCopy = text => {
+                const ta = document.createElement("textarea");
+                ta.value = text; ta.style.cssText = "position:fixed;opacity:0";
+                root.appendChild(ta); ta.select();
+                try { document.execCommand("copy"); toast("已复制交易文案到剪贴板"); } catch (_) { toast("复制失败，请手动选中复制"); }
+                ta.remove();
+            };
+            q(".v-copy").addEventListener("click", () => {
+                const text = st.summary;
+                if (!text) return;
+                if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast("已复制交易文案到剪贴板")).catch(() => fallbackCopy(text));
+                else fallbackCopy(text);
+            });
+
+            // 快速截图：用 canvas 画一张凭证图，复制到剪贴板并下载
+            const rr = (c, x, y, w, h, r) => {
+                c.beginPath();
+                if (c.roundRect) c.roundRect(x, y, w, h, r);
+                else { c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); }
+                c.closePath();
+            };
+            q(".v-shot").addEventListener("click", () => {
+                const s = st.snap;
+                if (!s) return;
+                const dpr = 2, W = 500, H = s.prem !== 0 ? 430 : 392;
+                const cv = document.createElement("canvas");
+                cv.width = W * dpr; cv.height = H * dpr;
+                const c = cv.getContext("2d");
+                c.scale(dpr, dpr);
+                const dark = isDark(), F = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif';
+                const muted = dark ? "#94A3B8" : "#64748B", strong = dark ? "#F8FAFC" : "#0F172A", acc = dark ? "#0A84FF" : "#007AFF";
+
+                const bg = c.createLinearGradient(0, 0, W, H);
+                if (dark) { bg.addColorStop(0, "#0B1324"); bg.addColorStop(.5, "#12192E"); bg.addColorStop(1, "#09121E"); }
+                else { bg.addColorStop(0, "#DCE8F8"); bg.addColorStop(.5, "#ECE7F9"); bg.addColorStop(1, "#DFF3EE"); }
+                c.fillStyle = bg; c.fillRect(0, 0, W, H);
+
+                const pad = 18, cw = W - pad * 2, ch = H - pad * 2;
+                rr(c, pad, pad, cw, ch, 24);
+                c.fillStyle = dark ? "rgba(22,30,48,.84)" : "rgba(255,255,255,.82)"; c.fill();
+                c.lineWidth = .75; c.strokeStyle = dark ? "rgba(255,255,255,.18)" : "rgba(255,255,255,.9)"; c.stroke();
+
+                const ix = pad + 20, iy = pad + 18;
+                rr(c, ix, iy, 32, 32, 10);
+                const ig = c.createLinearGradient(ix, iy, ix + 32, iy + 32); ig.addColorStop(0, "#007AFF"); ig.addColorStop(1, "#5856D6");
+                c.fillStyle = ig; c.fill();
+                c.fillStyle = "#FFFFFF"; c.font = `700 14px ${F}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("¥", ix + 16, iy + 17);
+                c.textAlign = "left"; c.textBaseline = "alphabetic";
+                c.fillStyle = strong; c.font = `700 16.5px ${F}`; c.fillText("VPS 剩余价值计算凭证", ix + 42, iy + 14);
+                c.fillStyle = muted; c.font = `400 11.5px ${F}`; c.fillText(`按自然日精确折算 · 核算日期 ${s.tradeStr}`, ix + 42, iy + 30);
+
+                const tag = `${s.cycleText}机器`;
+                c.font = `600 11px ${F}`;
+                const tw = c.measureText(tag).width + 18, tx = pad + cw - 20 - tw;
+                rr(c, tx, iy + 4, tw, 24, 12);
+                c.fillStyle = dark ? "rgba(255,255,255,.08)" : "rgba(15,23,42,.06)"; c.fill();
+                c.fillStyle = dark ? "#CBD5E1" : "#475569"; c.textAlign = "center"; c.fillText(tag, tx + tw / 2, iy + 20);
+
+                const sx = pad + 18, sy = iy + 48, sw = cw - 36, sh = s.prem !== 0 ? 168 : 134;
+                rr(c, sx, sy, sw, sh, 16);
+                c.fillStyle = dark ? "rgba(255,255,255,.065)" : "rgba(255,255,255,.72)"; c.fill();
+                c.lineWidth = .5; c.strokeStyle = dark ? "rgba(255,255,255,.1)" : "rgba(15,23,42,.08)"; c.stroke();
+
+                c.textAlign = "left"; c.fillStyle = muted; c.font = `500 12px ${F}`;
+                c.fillText(s.prem !== 0 ? "纯剩余价值（不含溢价/折价）" : "当前剩余价值", sx + 16, sy + 24);
+                const cnyText = `¥${s.cny.toFixed(2)}`;
+                c.fillStyle = acc; c.font = `700 32px ${F}`; c.fillText(cnyText, sx + 16, sy + 59);
+                if (s.cur !== "CNY") {
+                    const w = c.measureText(cnyText).width;
+                    c.fillStyle = muted; c.font = `500 13px ${F}`; c.fillText(`（约 ${s.sym}${s.orig.toFixed(2)}）`, sx + 20 + w, sy + 58);
+                }
+
+                const bt = s.left <= 0 ? "已到期" : `剩余 ${s.left} 天 / 共 ${s.total} 天`;
+                c.font = `600 11px ${F}`;
+                const bw = c.measureText(bt).width + 18, bx = sx + sw - 16 - bw, by = sy + 14;
+                rr(c, bx, by, bw, 22, 11);
+                c.fillStyle = dark ? "rgba(10,132,255,.22)" : "rgba(0,122,255,.12)"; c.fill();
+                c.fillStyle = acc; c.textAlign = "center"; c.fillText(bt, bx + bw / 2, by + 15);
+                c.textAlign = "right"; c.fillStyle = muted; c.font = `400 11.5px ${F}`;
+                c.fillText(`日均成本 ¥${s.daily.toFixed(2)}/天`, sx + sw - 16, sy + 56);
+
+                const px = sx + 16, py = sy + 74, pw = sw - 32;
+                rr(c, px, py, pw, 6, 3);
+                c.fillStyle = dark ? "rgba(255,255,255,.1)" : "rgba(15,23,42,.08)"; c.fill();
+                rr(c, px, py, Math.max(6, pw * s.pct / 100), 6, 3);
+                const pg = c.createLinearGradient(px, py, px + pw, py); pg.addColorStop(0, "#007AFF"); pg.addColorStop(1, "#34C759");
+                c.fillStyle = pg; c.fill();
+                c.textAlign = "left"; c.fillStyle = muted; c.font = `400 11px ${F}`;
+                c.fillText(`剩余占比 ${s.pct.toFixed(1)}%`, px, py + 21);
+                c.textAlign = "right"; c.fillText(`${s.tradeStr} → ${s.expStr} 到期`, px + pw, py + 21);
+                c.textAlign = "left"; c.fillStyle = dark ? "#CBD5E1" : "#475569"; c.font = `500 11px ${F}`;
+                c.fillText(`公式：折合 ¥${(s.price * s.rate).toFixed(2)} ÷ ${s.total}天 × ${s.left}天 = ¥${s.cny.toFixed(2)}`, px, py + 42);
+
+                if (s.prem !== 0) {
+                    c.strokeStyle = dark ? "rgba(255,255,255,.09)" : "rgba(15,23,42,.08)";
+                    c.beginPath(); c.moveTo(px, sy + 128); c.lineTo(px + pw, sy + 128); c.stroke();
+                    c.textAlign = "left"; c.fillStyle = dark ? "#CBD5E1" : "#334155"; c.font = `600 12.5px ${F}`;
+                    c.fillText(s.prem > 0 ? `含溢价 (+¥${s.prem}) 交易参考总价` : `含折价 (-¥${Math.abs(s.prem)}) 交易参考总价`, px, sy + 151);
+                    c.textAlign = "right"; c.fillStyle = dark ? "#30D158" : "#16A34A"; c.font = `700 16px ${F}`;
+                    c.fillText(`¥${s.withPrem.toFixed(2)}`, px + pw, sy + 152);
+                }
+
+                const gy = sy + sh + 14, gap = 10, boxW = (sw - gap) / 2, boxH = 52;
+                const priceDesc = s.cur === "CNY" ? `¥${s.price.toFixed(2)} / ${s.cycleText}` : `${s.sym}${s.price.toFixed(2)} / ${s.cycleText}（约¥${(s.price * s.rate).toFixed(2)}）`;
+                const rateDesc = s.cur === "CNY" ? "CNY 人民币结算" : `1 ${s.cur} = ${s.rate} CNY`;
+                [["续费价格", priceDesc], ["参考汇率", rateDesc], ["交易 / 核算日期", s.tradeStr], ["服务器到期日期", s.expStr]].forEach(([kk, v], i) => {
+                    const x = sx + (i % 2) * (boxW + gap), y = gy + Math.floor(i / 2) * (boxH + gap);
+                    rr(c, x, y, boxW, boxH, 12);
+                    c.fillStyle = dark ? "rgba(255,255,255,.045)" : "rgba(255,255,255,.56)"; c.fill();
+                    c.lineWidth = .5; c.strokeStyle = dark ? "rgba(255,255,255,.08)" : "rgba(15,23,42,.06)"; c.stroke();
+                    c.textAlign = "left"; c.fillStyle = muted; c.font = `400 11px ${F}`; c.fillText(kk, x + 12, y + 19);
+                    c.fillStyle = strong; c.font = `600 12.5px ${F}`; c.fillText(v, x + 12, y + 38);
+                });
+
+                cv.toBlob(async blob => {
+                    if (!blob) return;
+                    let copied = false;
+                    if (navigator.clipboard && window.ClipboardItem) {
+                        try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); copied = true; } catch (_) { }
+                    }
+                    const url = URL.createObjectURL(blob), a = document.createElement("a");
+                    a.href = url; a.download = `vps-value-${s.expStr}.png`;
+                    document.body.appendChild(a); a.click(); a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    toast(copied ? "凭证截图已复制到剪贴板并下载" : "已生成并下载凭证截图");
+                }, "image/png");
+            });
+
+            // 放到脚本设置按钮左边；设置按钮还没挂上时等它出现（之后由设置模块负责跟随）
+            const place = () => {
+                const t = document.getElementById("nsx-desktop-settings");
+                if (!t?.parentElement) return false;
+                if (btn.nextElementSibling !== t) t.before(btn);
+                btn.classList.toggle("nsx-vps-in-nav", t.classList.contains("nsx-settings-in-nav"));
+                return true;
+            };
+            if (!place()) {
+                const mo = new MutationObserver(() => { if (place()) mo.disconnect(); });
+                mo.observe(document.body, { childList: true, subtree: true });
+                setTimeout(() => mo.disconnect(), 15000);
+            }
+        }
+    };
 
 
     // ===== SVG 图标 =====
@@ -6556,6 +6975,7 @@ html.dark .nsx-np-stack,body.dark-layout .nsx-np-stack{--np-bg:linear-gradient(1
             if (!AI && mod.id === "aiComment") return;
             define(mod);
         });
+        define(vpsCalc);
         // 通知中心设置（只提供设置项，功能在 startNoticeCenter 里读取）；默认值沿用旧版存在 localStorage 的选择
         define({
             id: "noticeCenter",
