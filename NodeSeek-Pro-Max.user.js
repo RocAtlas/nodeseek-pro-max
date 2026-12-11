@@ -3,7 +3,7 @@
 // @author       用蚊香买榄菊
 // @description  用于增强 NodeSeek/DeepFlood 论坛体验的用户脚本：提供自动签到、下拉加载、快速评论、内容过滤、等级标记、浏览历史、Callout 渲染、图片预览、快捷键等功能，并带可视化设置面板可自由开关配置。
 // @namespace    http://www.nodeseek.com/
-// @version      2.6.29
+// @version      2.6.30
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=nodeseek.com
 // @match        *://www.nodeseek.com/*
 // @match        *://www.deepflood.com/*
@@ -4446,6 +4446,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             const doRun = () => run(ctx.$$(sels));
             doRun();
             ctx.watch(sels, doRun, { debounce: 200 });
+            // 新加入的 <time> 在浏览器重绘前立即翻译，不等上面的 200ms 防抖，画面上不会先闪出英文。
+            // 只看新加入的元素节点，不管文字改动；每个元素仍只翻一次（有 nsxTime 标记就跳过）
+            new MutationObserver(muts => {
+                const found = [];
+                for (const m of muts) for (const n of m.addedNodes) {
+                    if (n.nodeType !== 1) continue;
+                    if (n.tagName === 'TIME') found.push(n);
+                    else if (n.firstElementChild) found.push(...n.getElementsByTagName('time'));
+                }
+                if (found.length) run(found);
+            }).observe(document.body, { childList: true, subtree: true });
         }
     };
 
